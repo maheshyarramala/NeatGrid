@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { RotateCcw, AlertTriangle, AlertCircle, CheckCircle2, MessageCircle } from "lucide-react";
 import { calculateCashFlowEstimate } from "../utils/calculations";
 import { formatINR, parseNumericInput } from "../utils/formatting";
+import { DonutBreakdownCard } from "./charts/DashboardCharts";
 
 interface CashFlowCalculatorProps {
   onOpenWhatsApp: (message: string) => void;
@@ -285,18 +286,45 @@ export const CashFlowCalculator: React.FC<CashFlowCalculatorProps> = ({
               </div>
             </div>
 
-            {/* Clean Visual Breakdown Bar */}
-            <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-3">
+            {/* Clean Visual Breakdown Bar + Allocation Donut */}
+            <DonutBreakdownCard
+              title="Monthly Cash Flow & Allocation Breakdown"
+              subtitle={`Out of ${formatINR(result.monthlySales)} estimated monthly sales`}
+              centerTop={formatINR(Math.max(0, result.estimatedCashInHand))}
+              centerBottom="Cash in Hand"
+              segments={[
+                {
+                  label: "Monthly Expenses",
+                  value: result.monthlyExpenses,
+                  color: "#64748B",
+                  formattedValue: formatINR(result.monthlyExpenses),
+                },
+                {
+                  label: "Pending Dues",
+                  value: result.pendingDues,
+                  color: "#F59E0B",
+                  formattedValue: formatINR(result.pendingDues),
+                },
+                {
+                  label: result.isCashNegative ? "Deficit" : "Net Cash in Hand",
+                  value: Math.max(0, result.estimatedCashInHand),
+                  color: "#16A34A",
+                  formattedValue: formatINR(result.estimatedCashInHand),
+                },
+              ]}
+            />
+
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-2.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-[#0F172A]">
-                  Revenue Allocation Breakdown
+                  Revenue Share Strip
                 </span>
                 <span className="font-mono-tabular text-[#64748B]">
                   Sales: {formatINR(result.monthlySales)}
                 </span>
               </div>
 
-              <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                 {expensesPct > 0 && (
                   <div
                     style={{ width: `${expensesPct}%` }}
@@ -320,25 +348,6 @@ export const CashFlowCalculator: React.FC<CashFlowCalculatorProps> = ({
                     )}`}
                   />
                 )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#475569]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-[#64748B]" />
-                  Expenses ({formatINR(result.monthlyExpenses)})
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-amber-500" />
-                  Pending Dues ({formatINR(result.pendingDues)})
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-xs ${
-                      result.isCashNegative ? "bg-red-600" : "bg-[#16A34A]"
-                    }`}
-                  />
-                  Cash in Hand ({formatINR(result.estimatedCashInHand)})
-                </span>
               </div>
             </div>
 

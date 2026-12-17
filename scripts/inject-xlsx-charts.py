@@ -7,21 +7,31 @@ from html import escape
 MASTER_DIR = os.path.join(os.getcwd(), "master-sheets")
 
 NS_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
-NS_CT = "http://schemas.openxmlformats.org/package/2006/content-types"
+NS_CT = "http://schemas.openxmlformats.org/content-types"
 CHART_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"
 DRAWING_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"
 
 
-def make_doughnut_chart_xml(title: str, cat_ref: str, val_ref: str, series_name: str, slice_colors: list[str]) -> str:
+def chart_sp_pr_white_card() -> str:
+    # Clean transparent/white chart surface inside the Excel card frame
+    return '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="0"><a:noFill/></a:ln></c:spPr>'
+
+
+def make_doughnut_chart_xml(
+    title: str, cat_ref: str, val_ref: str, series_name: str, slice_colors: list[str]
+) -> str:
     dpts = "".join(
         f'<c:dPt><c:idx val="{i}"/><c:spPr><a:solidFill><a:srgbClr val="{clr}"/></a:solidFill></c:spPr></c:dPt>'
         for i, clr in enumerate(slice_colors)
     )
+    # Note: strictly follow ECMA-376 CT_DoughnutChart sequence for 100% Google Sheets + Excel support:
+    # varyColors -> ser (idx, order, tx, dPt, cat, val) -> chart-level dLbls -> firstSliceAng -> holeSize
     return f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:roundedCorners val="1"/>
   <c:chart>
     <c:title>
-      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr b="1" sz="1150"><a:solidFill><a:srgbClr val="0F172A"/></a:solidFill></a:rPr><a:t>{escape(title)}</a:t></a:r></a:p></c:rich></c:tx>
+      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr b="1" sz="1050"><a:solidFill><a:srgbClr val="334155"/></a:solidFill></a:rPr><a:t>{escape(title)}</a:t></a:r></a:p></c:rich></c:tx>
       <c:overlay val="0"/>
     </c:title>
     <c:plotArea>
@@ -33,22 +43,24 @@ def make_doughnut_chart_xml(title: str, cat_ref: str, val_ref: str, series_name:
           <c:order val="0"/>
           <c:tx><c:v>{escape(series_name)}</c:v></c:tx>
           {dpts}
-          <c:dLbls>
-            <c:showLegendKey val="0"/>
-            <c:showVal val="0"/>
-            <c:showCatName val="0"/>
-            <c:showSerName val="0"/>
-            <c:showPercent val="1"/>
-          </c:dLbls>
-          <c:cat><c:strRef><c:f>{cat_ref}</c:f></c:strRef></c:cat>
-          <c:val><c:numRef><c:f>{val_ref}</c:f></c:numRef></c:val>
+          <c:cat><c:strRef><c:f>{escape(cat_ref)}</c:f></c:strRef></c:cat>
+          <c:val><c:numRef><c:f>{escape(val_ref)}</c:f></c:numRef></c:val>
         </c:ser>
-        <c:holeSize val="55"/>
+        <c:dLbls>
+          <c:showLegendKey val="0"/>
+          <c:showVal val="0"/>
+          <c:showCatName val="0"/>
+          <c:showSerName val="0"/>
+          <c:showPercent val="1"/>
+        </c:dLbls>
+        <c:firstSliceAng val="0"/>
+        <c:holeSize val="56"/>
       </c:doughnutChart>
     </c:plotArea>
     <c:legend><c:legendPos val="r"/><c:overlay val="0"/></c:legend>
     <c:plotVisOnly val="1"/>
   </c:chart>
+  {chart_sp_pr_white_card()}
 </c:chartSpace>"""
 
 
@@ -65,16 +77,17 @@ def make_bar_chart_xml(
           <c:order val="{idx}"/>
           <c:tx><c:v>{escape(name)}</c:v></c:tx>
           <c:spPr><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></c:spPr>
-          <c:cat><c:strRef><c:f>{cat_ref}</c:f></c:strRef></c:cat>
-          <c:val><c:numRef><c:f>{val_ref}</c:f></c:numRef></c:val>
+          <c:cat><c:strRef><c:f>{escape(cat_ref)}</c:f></c:strRef></c:cat>
+          <c:val><c:numRef><c:f>{escape(val_ref)}</c:f></c:numRef></c:val>
         </c:ser>"""
     cat_pos = "b" if bar_dir == "col" else "l"
     val_pos = "l" if bar_dir == "col" else "b"
     return f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:roundedCorners val="1"/>
   <c:chart>
     <c:title>
-      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr b="1" sz="1150"><a:solidFill><a:srgbClr val="0F172A"/></a:solidFill></a:rPr><a:t>{escape(title)}</a:t></a:r></a:p></c:rich></c:tx>
+      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr b="1" sz="1050"><a:solidFill><a:srgbClr val="334155"/></a:solidFill></a:rPr><a:t>{escape(title)}</a:t></a:r></a:p></c:rich></c:tx>
       <c:overlay val="0"/>
     </c:title>
     <c:plotArea>
@@ -83,15 +96,32 @@ def make_bar_chart_xml(
         <c:barDir val="{bar_dir}"/>
         <c:grouping val="clustered"/>
         {ser_xml}
+        <c:gapWidth val="85"/>
         <c:axId val="101"/>
         <c:axId val="102"/>
       </c:barChart>
-      <c:catAx><c:axId val="101"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{cat_pos}"/><c:crossAx val="102"/></c:catAx>
-      <c:valAx><c:axId val="102"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{val_pos}"/><c:majorGridlines/><c:crossAx val="101"/></c:valAx>
+      <c:catAx>
+        <c:axId val="101"/>
+        <c:scaling><c:orientation val="minMax"/></c:scaling>
+        <c:delete val="0"/>
+        <c:axPos val="{cat_pos}"/>
+        <c:tickLblPos val="nextTo"/>
+        <c:crossAx val="102"/>
+      </c:catAx>
+      <c:valAx>
+        <c:axId val="102"/>
+        <c:scaling><c:orientation val="minMax"/></c:scaling>
+        <c:delete val="0"/>
+        <c:axPos val="{val_pos}"/>
+        <c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E2E8F0"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>
+        <c:tickLblPos val="nextTo"/>
+        <c:crossAx val="101"/>
+      </c:valAx>
     </c:plotArea>
     <c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>
     <c:plotVisOnly val="1"/>
   </c:chart>
+  {chart_sp_pr_white_card()}
 </c:chartSpace>"""
 
 
@@ -108,14 +138,16 @@ def make_line_chart_xml(
           <c:tx><c:v>{escape(name)}</c:v></c:tx>
           <c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></a:ln></c:spPr>
           <c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></c:spPr></c:marker>
-          <c:cat><c:strRef><c:f>{cat_ref}</c:f></c:strRef></c:cat>
-          <c:val><c:numRef><c:f>{val_ref}</c:f></c:numRef></c:val>
+          <c:cat><c:strRef><c:f>{escape(cat_ref)}</c:f></c:strRef></c:cat>
+          <c:val><c:numRef><c:f>{escape(val_ref)}</c:f></c:numRef></c:val>
+          <c:smooth val="1"/>
         </c:ser>"""
     return f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:roundedCorners val="1"/>
   <c:chart>
     <c:title>
-      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr b="1" sz="1150"><a:solidFill><a:srgbClr val="0F172A"/></a:solidFill></a:rPr><a:t>{escape(title)}</a:t></a:r></a:p></c:rich></c:tx>
+      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr b="1" sz="1050"><a:solidFill><a:srgbClr val="334155"/></a:solidFill></a:rPr><a:t>{escape(title)}</a:t></a:r></a:p></c:rich></c:tx>
       <c:overlay val="0"/>
     </c:title>
     <c:plotArea>
@@ -126,22 +158,38 @@ def make_line_chart_xml(
         <c:axId val="201"/>
         <c:axId val="202"/>
       </c:lineChart>
-      <c:catAx><c:axId val="201"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:crossAx val="202"/></c:catAx>
-      <c:valAx><c:axId val="202"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:crossAx val="201"/></c:valAx>
+      <c:catAx>
+        <c:axId val="201"/>
+        <c:scaling><c:orientation val="minMax"/></c:scaling>
+        <c:delete val="0"/>
+        <c:axPos val="b"/>
+        <c:tickLblPos val="nextTo"/>
+        <c:crossAx val="202"/>
+      </c:catAx>
+      <c:valAx>
+        <c:axId val="202"/>
+        <c:scaling><c:orientation val="minMax"/></c:scaling>
+        <c:delete val="0"/>
+        <c:axPos val="l"/>
+        <c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E2E8F0"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>
+        <c:tickLblPos val="nextTo"/>
+        <c:crossAx val="201"/>
+      </c:valAx>
     </c:plotArea>
     <c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>
     <c:plotVisOnly val="1"/>
   </c:chart>
+  {chart_sp_pr_white_card()}
 </c:chartSpace>"""
 
 
 def make_drawing_xml(anchors: list[tuple[int, int, int, int, str, int]]) -> str:
-    # anchor = (from_col, from_row, to_col, to_row, title, rIdIndex)
     blocks = ""
     for i, (fc, fr, tc, tr, title, rid_idx) in enumerate(anchors):
+        # Small positive padding inside top-left of card container so border stays clean
         blocks += f"""
   <xdr:twoCellAnchor>
-    <xdr:from><xdr:col>{fc}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{fr}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:from><xdr:col>{fc}</xdr:col><xdr:colOff>40000</xdr:colOff><xdr:row>{fr}</xdr:row><xdr:rowOff>30000</xdr:rowOff></xdr:from>
     <xdr:to><xdr:col>{tc}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{tr}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
     <xdr:graphicFrame macro="">
       <xdr:nvGraphicFramePr>
@@ -163,11 +211,6 @@ def make_drawing_xml(anchors: list[tuple[int, int, int, int, str, int]]) -> str:
 
 
 def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], str, str]]) -> None:
-    """
-    Injects chart XML files and drawing1.xml cleanly into sheet1 (the Dashboard tab)
-    of an ExcelJS-generated workbook.
-    charts = [((from_col, from_row, to_col, to_row), title, chart_xml), ...]
-    """
     tmp_dir = xlsx_path + "_tmp"
     if os.path.exists(tmp_dir):
         shutil.rmtree(tmp_dir)
@@ -175,7 +218,6 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
     with zipfile.ZipFile(xlsx_path, "r") as z:
         z.extractall(tmp_dir)
 
-    # Ensure folders exist
     drawings_dir = os.path.join(tmp_dir, "xl", "drawings")
     drawings_rels_dir = os.path.join(drawings_dir, "_rels")
     charts_dir = os.path.join(tmp_dir, "xl", "charts")
@@ -183,7 +225,6 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
     for d in [drawings_dir, drawings_rels_dir, charts_dir, sheet_rels_dir]:
         os.makedirs(d, exist_ok=True)
 
-    # Write chart1.xml .. chartN.xml
     anchors = []
     rel_entries = []
     for idx, (coords, title, chart_xml) in enumerate(charts, start=1):
@@ -195,7 +236,6 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
             f'<Relationship Id="rId{idx}" Type="{CHART_REL_TYPE}" Target="../charts/{chart_filename}"/>'
         )
 
-    # Write drawing1.xml and drawing1.xml.rels
     with open(os.path.join(drawings_dir, "drawing1.xml"), "w", encoding="utf-8") as f:
         f.write(make_drawing_xml(anchors))
 
@@ -207,7 +247,6 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
             + "</Relationships>"
         )
 
-    # Add or update sheet1.xml.rels
     sheet1_rels_path = os.path.join(sheet_rels_dir, "sheet1.xml.rels")
     if os.path.exists(sheet1_rels_path):
         ET.register_namespace("", NS_REL)
@@ -234,7 +273,6 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
                 f"</Relationships>"
             )
 
-    # Add <drawing r:id="..."/> into sheet1.xml cleanly right before </worksheet>
     sheet1_path = os.path.join(tmp_dir, "xl", "worksheets", "sheet1.xml")
     with open(sheet1_path, "r", encoding="utf-8") as f:
         s1_xml = f.read()
@@ -244,7 +282,6 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
         with open(sheet1_path, "w", encoding="utf-8") as f:
             f.write(s1_xml)
 
-    # Register drawing & chart content types in [Content_Types].xml
     ct_path = os.path.join(tmp_dir, "[Content_Types].xml")
     ET.register_namespace("", NS_CT)
     ct_tree = ET.parse(ct_path)
@@ -265,7 +302,6 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
             })
     ct_tree.write(ct_path, encoding="utf-8", xml_declaration=True)
 
-    # Ensure fullCalcOnLoad="1" in workbook.xml
     wb_path = os.path.join(tmp_dir, "xl", "workbook.xml")
     with open(wb_path, "r", encoding="utf-8") as f:
         wb_xml = f.read()
@@ -274,7 +310,6 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
         with open(wb_path, "w", encoding="utf-8") as f:
             f.write(wb_xml)
 
-    # Repack zip archive preserving original relative paths
     with zipfile.ZipFile(xlsx_path, "w", zipfile.ZIP_DEFLATED) as out_zip:
         for root_dir, _, files in os.walk(tmp_dir):
             for fname in files:
@@ -283,192 +318,222 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
                 out_zip.write(full, rel)
 
     shutil.rmtree(tmp_dir)
-    print(f"Injected {len(charts)} native charts into {os.path.basename(xlsx_path)}")
+    print(f"Injected {len(charts)} top executive charts into {os.path.basename(xlsx_path)}")
 
 
 def main():
-    # 1. Multi-Loan & Payment Planner -> 4 Executive Charts
+    # Coordinates inside the 17-column card frames:
+    # Top-Left  Card Body: B11:H23 -> (1, 10, 8, 23)
+    # Top-Right Card Body: J11:P23 -> (9, 10, 16, 23)
+    # Bot-Left  Card Body: B26:H38 -> (1, 25, 8, 38)
+    # Bot-Right Card Body: J26:P38 -> (9, 25, 16, 38)
+
+    # 1. Multi-Loan & Prepayment Planner
     inject_charts(
         os.path.join(MASTER_DIR, "pro-multi-loan-emi-planner.xlsx"),
         [
             (
-                (0, 29, 4, 44),
-                "Loan Principal Repaid vs Remaining Balance",
+                (1, 10, 8, 23),
+                "Portfolio Repayment Share",
                 make_doughnut_chart_xml(
-                    "Repayment Progress (Repaid vs Remaining)",
-                    "'Executive Dashboard'!$A$26:$A$27",
-                    "'Executive Dashboard'!$B$26:$B$27",
-                    "Balance Split",
-                    ["14B8A6", "0F172A"],
+                    "Principal Repaid vs. Remaining vs. Interest",
+                    "'Loan Portfolio'!$A$25:$A$27",
+                    "'Loan Portfolio'!$B$25:$B$27",
+                    "Portfolio Split",
+                    ["14B8A6", "0F172A", "F59E0B"],
                 ),
             ),
             (
-                (5, 29, 12, 44),
-                "How We Paid — Payment Mode Share",
-                make_doughnut_chart_xml(
-                    "How We Paid — Payment Mode Share",
-                    "'Executive Dashboard'!$A$18:$A$23",
-                    "'Executive Dashboard'!$C$18:$C$23",
-                    "Paid by Mode",
-                    ["635BFF", "14B8A6", "0F172A", "F59E0B", "EC4899", "64748B"],
-                ),
-            ),
-            (
-                (0, 45, 5, 61),
-                "Loan-by-Loan Principal vs Paid vs Remaining",
-                make_bar_chart_xml(
-                    "Loan-by-Loan: Sanctioned vs Repaid vs Remaining",
-                    "col",
+                (9, 10, 16, 23),
+                "Monthly Outflow Trend",
+                make_line_chart_xml(
+                    "Monthly Regular EMI vs. Prepayments (Jul–Dec)",
                     [
-                        ("Principal", "0F172A", "'Executive Dashboard'!$A$9:$A$12", "'Executive Dashboard'!$C$9:$C$12"),
-                        ("Repaid", "14B8A6", "'Executive Dashboard'!$A$9:$A$12", "'Executive Dashboard'!$J$9:$J$12"),
-                        ("Remaining", "635BFF", "'Executive Dashboard'!$A$9:$A$12", "'Executive Dashboard'!$L$9:$L$12"),
+                        ("Regular EMI", "0F172A", "'Loan Portfolio'!$G$16:$G$21", "'Loan Portfolio'!$H$16:$H$21"),
+                        ("Extra Prepay", "14B8A6", "'Loan Portfolio'!$G$16:$G$21", "'Loan Portfolio'!$I$16:$I$21"),
+                        ("Total Outflow", "635BFF", "'Loan Portfolio'!$G$16:$G$21", "'Loan Portfolio'!$J$16:$J$21"),
                     ],
                 ),
             ),
             (
-                (6, 45, 12, 61),
-                "Monthly EMI vs Prepayment Outflow Trend",
+                (1, 25, 8, 38),
+                "How We Paid Payment Mode Bar",
                 make_bar_chart_xml(
-                    "Monthly EMI vs Extra Prepayment Trend (2026)",
+                    "Amount Paid by Mode (NACH / UPI / Bank / Cash / Card)",
+                    "bar",
+                    [
+                        ("Total Paid", "635BFF", "'Loan Portfolio'!$A$16:$A$21", "'Loan Portfolio'!$C$16:$C$21"),
+                    ],
+                ),
+            ),
+            (
+                (9, 25, 16, 38),
+                "Loan by Loan Progress",
+                make_bar_chart_xml(
+                    "Loan-by-Loan: Sanctioned vs. Repaid vs. Remaining",
                     "col",
                     [
-                        ("Regular EMI", "0F172A", "'Executive Dashboard'!$G$18:$G$23", "'Executive Dashboard'!$H$18:$H$23"),
-                        ("Extra Prepayment", "14B8A6", "'Executive Dashboard'!$G$18:$G$23", "'Executive Dashboard'!$I$18:$I$23"),
+                        ("Principal", "0F172A", "'Loan Portfolio'!$A$5:$A$8", "'Loan Portfolio'!$C$5:$C$8"),
+                        ("Repaid", "14B8A6", "'Loan Portfolio'!$A$5:$A$8", "'Loan Portfolio'!$J$5:$J$8"),
+                        ("Remaining", "635BFF", "'Loan Portfolio'!$A$5:$A$8", "'Loan Portfolio'!$L$5:$L$8"),
                     ],
                 ),
             ),
         ],
     )
 
-    # 2. Daily Sales & Stock Control -> 4 Executive Charts
+    # 2. Daily Sales & Stock Control
     inject_charts(
         os.path.join(MASTER_DIR, "pro-daily-sales-stock-tracker.xlsx"),
         [
             (
-                (0, 22, 5, 38),
-                "6-Month Sales Revenue Trend",
+                (1, 10, 8, 23),
+                "Monthly Revenue & Net Flow Line",
                 make_line_chart_xml(
-                    "Monthly Sales Revenue vs Net Cash Flow Trend",
+                    "Monthly Revenue vs. Net Cash Flow (Jul–Dec)",
                     [
-                        ("Total Sales", "635BFF", "Dashboard!$B$9:$B$14", "Dashboard!$C$9:$C$14"),
-                        ("Net Cash Flow", "14B8A6", "Dashboard!$B$9:$B$14", "Dashboard!$F$9:$F$14"),
+                        ("Total Sales", "635BFF", "'Monthly Summary'!$B$5:$B$10", "'Monthly Summary'!$C$5:$C$10"),
+                        ("Net Cash Flow", "14B8A6", "'Monthly Summary'!$B$5:$B$10", "'Monthly Summary'!$F$5:$F$10"),
                     ],
                 ),
             ),
             (
-                (6, 22, 12, 38),
-                "Sales by Payment Mode",
+                (9, 10, 16, 23),
+                "Sales by Payment Mode Donut",
                 make_doughnut_chart_xml(
-                    "Sales Payment Mode Share (UPI / Cash / Card / Bank)",
-                    "Dashboard!$H$9:$H$12",
-                    "Dashboard!$I$9:$I$12",
-                    "Payment Mode",
+                    "Customer Payment Mode Share",
+                    "'Monthly Summary'!$H$5:$H$8",
+                    "'Monthly Summary'!$I$5:$I$8",
+                    "Payment Share",
                     ["635BFF", "14B8A6", "0F172A", "F59E0B"],
                 ),
             ),
             (
-                (0, 39, 5, 55),
-                "Monthly Sales vs Expenses Comparison",
+                (1, 25, 8, 38),
+                "Outflow Category Bar",
                 make_bar_chart_xml(
-                    "Monthly Sales vs Stock Purchases vs Shop Expenses",
-                    "col",
+                    "Outflows by Category",
+                    "bar",
                     [
-                        ("Sales", "635BFF", "Dashboard!$B$9:$B$14", "Dashboard!$C$9:$C$14"),
-                        ("Stock Restock", "F59E0B", "Dashboard!$B$9:$B$14", "Dashboard!$D$9:$D$14"),
-                        ("Shop Expenses", "0F172A", "Dashboard!$B$9:$B$14", "Dashboard!$E$9:$E$14"),
+                        ("Spend (INR)", "14B8A6", "'Monthly Summary'!$H$13:$H$17", "'Monthly Summary'!$I$13:$I$17"),
                     ],
                 ),
             ),
             (
-                (6, 39, 12, 55),
-                "Outflow Category Breakdown",
+                (9, 25, 16, 38),
+                "Monthly Sales vs Expenses Col",
                 make_bar_chart_xml(
-                    "Expense & Purchase Breakdown by Category",
-                    "bar",
+                    "Monthly Sales vs. Stock Restock vs. Expenses",
+                    "col",
                     [
-                        ("Amount", "14B8A6", "Dashboard!$H$16:$H$20", "Dashboard!$I$16:$I$20"),
+                        ("Sales", "635BFF", "'Monthly Summary'!$B$5:$B$10", "'Monthly Summary'!$C$5:$C$10"),
+                        ("Stock Restock", "F59E0B", "'Monthly Summary'!$B$5:$B$10", "'Monthly Summary'!$D$5:$D$10"),
+                        ("Shop Expenses", "0F172A", "'Monthly Summary'!$B$5:$B$10", "'Monthly Summary'!$E$5:$E$10"),
                     ],
                 ),
             ),
         ],
     )
 
-    # 3. Customer Credit & Aging Ledger -> 3 Executive Charts
+    # 3. Customer Credit & Aging Ledger
     inject_charts(
         os.path.join(MASTER_DIR, "pro-customer-credit-aging-ledger.xlsx"),
         [
             (
-                (0, 19, 3, 34),
-                "Collections vs Outstanding Share",
+                (1, 10, 8, 23),
+                "Collected vs Outstanding Donut",
                 make_doughnut_chart_xml(
-                    "Collected vs Outstanding Receivables",
-                    "'AR Dashboard'!$A$9:$A$10",
-                    "'AR Dashboard'!$B$9:$B$10",
-                    "Receivables",
+                    "Total Collected vs. Outstanding Dues",
+                    "'AR Summary'!$A$5:$A$6",
+                    "'AR Summary'!$B$5:$B$6",
+                    "Receivables Split",
                     ["14B8A6", "0F172A"],
                 ),
             ),
             (
-                (4, 19, 8, 34),
-                "How Customers Paid",
+                (9, 10, 16, 23),
+                "How Customers Paid Donut",
                 make_doughnut_chart_xml(
-                    "How Customers Paid (UPI / Bank / Cash / Cheque)",
-                    "'AR Dashboard'!$F$9:$F$12",
-                    "'AR Dashboard'!$G$9:$G$12",
+                    "Collection Mode Share (UPI / Bank / Cash / Cheque)",
+                    "'AR Summary'!$F$5:$F$8",
+                    "'AR Summary'!$G$5:$G$8",
                     "Collection Mode",
                     ["635BFF", "0F172A", "14B8A6", "F59E0B"],
                 ),
             ),
             (
-                (0, 35, 8, 50),
-                "Overdue Aging Buckets",
+                (1, 25, 8, 38),
+                "Overdue Aging Col",
                 make_bar_chart_xml(
-                    "Receivables Overdue Aging Analysis",
+                    "Outstanding Balance by Aging Bucket",
                     "col",
                     [
-                        ("Balance Due", "635BFF", "'AR Dashboard'!$A$14:$A$17", "'AR Dashboard'!$C$14:$C$17"),
+                        ("Balance Due", "EF4444", "'AR Summary'!$A$11:$A$14", "'AR Summary'!$C$11:$C$14"),
+                    ],
+                ),
+            ),
+            (
+                (9, 25, 16, 38),
+                "Customer Credit vs Paid Bar",
+                make_bar_chart_xml(
+                    "Customer Credit vs. Paid vs. Due",
+                    "bar",
+                    [
+                        ("Total Credit", "0F172A", "'Customer Directory'!$B$5:$B$8", "'Customer Directory'!$F$5:$F$8"),
+                        ("Total Paid", "14B8A6", "'Customer Directory'!$B$5:$B$8", "'Customer Directory'!$G$5:$G$8"),
+                        ("Outstanding", "635BFF", "'Customer Directory'!$B$5:$B$8", "'Customer Directory'!$H$5:$H$8"),
                     ],
                 ),
             ),
         ],
     )
 
-    # 4. Business Expense & GST Tracker -> 3 Executive Charts
+    # 4. Business Expense & GST Tracker
     inject_charts(
         os.path.join(MASTER_DIR, "pro-business-expense-gst-tracker.xlsx"),
         [
             (
-                (0, 19, 5, 35),
-                "Monthly Budget vs Actual Spend by Category",
+                (1, 10, 8, 23),
+                "Budget vs Actual Horizontal Bar",
                 make_bar_chart_xml(
-                    "Budget vs Actual Spend by Category",
+                    "Monthly Budget vs. Actual Spend by Category",
                     "bar",
                     [
-                        ("Monthly Budget", "CBD5E1", "Dashboard!$A$9:$A$17", "Dashboard!$B$9:$B$17"),
-                        ("Actual Spend", "635BFF", "Dashboard!$A$9:$A$17", "Dashboard!$C$9:$C$17"),
+                        ("Monthly Budget", "CBD5E1", "'Budget & GST Summary'!$A$5:$A$13", "'Budget & GST Summary'!$B$5:$B$13"),
+                        ("Actual Spend", "635BFF", "'Budget & GST Summary'!$A$5:$A$13", "'Budget & GST Summary'!$C$5:$C$13"),
                     ],
                 ),
             ),
             (
-                (6, 19, 11, 35),
-                "Expense Share by Category",
+                (9, 10, 16, 23),
+                "Expense Share Donut",
                 make_doughnut_chart_xml(
-                    "Expense Breakdown by Category",
-                    "Dashboard!$A$9:$A$17",
-                    "Dashboard!$C$9:$C$17",
-                    "Category Share",
+                    "Category Expense Share",
+                    "'Budget & GST Summary'!$A$5:$A$13",
+                    "'Budget & GST Summary'!$C$5:$C$13",
+                    "Expense Share",
                     ["0F172A", "635BFF", "14B8A6", "F59E0B", "EC4899", "64748B", "3B82F6", "10B981", "8B5CF6"],
                 ),
             ),
             (
-                (0, 36, 11, 50),
-                "Spend by Payment Account",
+                (1, 25, 8, 38),
+                "Payment Account Outflow Col",
                 make_bar_chart_xml(
-                    "Outflow by Payment Account (Bank / UPI / Cash / Card)",
+                    "How We Paid — Outflow by Payment Account",
                     "col",
                     [
-                        ("Total Outflow", "14B8A6", "Dashboard!$H$9:$H$12", "Dashboard!$J$9:$J$12"),
+                        ("Total Outflow", "14B8A6", "'Budget & GST Summary'!$H$5:$H$8", "'Budget & GST Summary'!$J$5:$J$8"),
+                    ],
+                ),
+            ),
+            (
+                (9, 25, 16, 38),
+                "Monthly Spend & GST Line",
+                make_line_chart_xml(
+                    "Monthly Spend vs. Claimable Input GST (Oct–Dec)",
+                    [
+                        ("Total Spend", "635BFF", "'Budget & GST Summary'!$H$13:$H$15", "'Budget & GST Summary'!$I$13:$I$15"),
+                        ("Input GST", "14B8A6", "'Budget & GST Summary'!$H$13:$H$15", "'Budget & GST Summary'!$J$13:$J$15"),
                     ],
                 ),
             ),

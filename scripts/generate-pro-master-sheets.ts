@@ -11,16 +11,21 @@ const COLORS = {
   navyMid: "FF1E293B",
   teal: "FF14B8A6",
   tealSoft: "FFCCFBF1",
-  slateBg: "FFF8FAFC",
+  canvasBg: "FFF1F5F9",
+  slateSoft: "FFF8FAFC",
   border: "FFCBD5E1",
   borderLight: "FFE2E8F0",
   textDark: "FF0F172A",
-  textMuted: "FF475569",
+  textMuted: "FF64748B",
+  textBody: "FF334155",
   white: "FFFFFFFF",
+  green: "FF16A34A",
   greenSoft: "FFDCFCE7",
   greenText: "FF166534",
+  amber: "FFF59E0B",
   amberSoft: "FFFEF3C7",
   amberText: "FF92400E",
+  red: "FFEF4444",
   redSoft: "FFFEE2E2",
   redText: "FF991B1B",
   inputBg: "FFF0F9FF",
@@ -38,6 +43,212 @@ const PCT_FMT = "0.0%";
 const INT_FMT = "#,##0";
 const DATE_FMT = "yyyy-mm-dd";
 
+// 17-column SaaS BI grid:
+// A (margin 2.5) | B:D (card 1) | E (gutter 2.2) | F:H (card 2) | I (center gutter 2.5) | J:L (card 3) | M (gutter 2.2) | N:P (card 4) | Q (margin 2.5)
+const DASH_COL_WIDTHS = [
+  2.5, 13, 13, 13, 2.2, 13, 13, 13, 2.5, 13, 13, 13, 2.2, 13, 13, 13, 2.5,
+];
+
+function paintDashboardCanvas(ws: ExcelJS.Worksheet, maxRow = 50): void {
+  ws.views = [{ showGridLines: false }];
+  DASH_COL_WIDTHS.forEach((w, idx) => {
+    ws.getColumn(idx + 1).width = w;
+  });
+  for (let r = 1; r <= maxRow; r++) {
+    const row = ws.getRow(r);
+    for (let c = 1; c <= 17; c++) {
+      row.getCell(c).fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: COLORS.canvasBg },
+      };
+    }
+  }
+  ws.getRow(1).height = 10;
+  ws.getRow(4).height = 10;
+  ws.getRow(9).height = 10;
+  ws.getRow(24).height = 10;
+  ws.getRow(39).height = 10;
+  ws.getRow(maxRow).height = 12;
+}
+
+function styleDashBanner(
+  ws: ExcelJS.Worksheet,
+  title: string,
+  subtitle: string,
+  badgeText: string
+): void {
+  ws.getRow(2).height = 28;
+  ws.getRow(3).height = 18;
+
+  ws.mergeCells("B2:L2");
+  ws.mergeCells("B3:L3");
+  ws.mergeCells("M2:P3");
+
+  for (let r = 2; r <= 3; r++) {
+    for (let c = 2; c <= 16; c++) {
+      ws.getRow(r).getCell(c).fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: COLORS.navy },
+      };
+    }
+  }
+
+  const t = ws.getCell("B2");
+  t.value = title;
+  t.font = { name: "Calibri", size: 15, bold: true, color: { argb: COLORS.white } };
+  t.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+
+  const sub = ws.getCell("B3");
+  sub.value = subtitle;
+  sub.font = { name: "Calibri", size: 9.5, color: { argb: "FFCBD5E1" } };
+  sub.alignment = { vertical: "top", horizontal: "left", indent: 1 };
+
+  const badge = ws.getCell("M2");
+  badge.value = badgeText;
+  badge.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FFA5B4FC" } };
+  badge.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.navyMid } };
+  badge.alignment = { vertical: "middle", horizontal: "center" };
+  badge.border = {
+    top: { style: "thin", color: { argb: "FF334155" } },
+    left: { style: "thin", color: { argb: "FF334155" } },
+    bottom: { style: "thin", color: { argb: "FF334155" } },
+    right: { style: "thin", color: { argb: "FF334155" } },
+  };
+}
+
+function styleDashKpiCard(
+  ws: ExcelJS.Worksheet,
+  cStart: number,
+  cEnd: number,
+  cLetterStart: string,
+  cLetterEnd: string,
+  accentHex: string,
+  label: string,
+  formula: string,
+  result: number,
+  numFmt: string,
+  subFormula: string,
+  subResult: string,
+  subColor = COLORS.green
+): void {
+  ws.getRow(5).height = 4;
+  ws.getRow(6).height = 18;
+  ws.getRow(7).height = 28;
+  ws.getRow(8).height = 18;
+
+  ws.mergeCells(`${cLetterStart}5:${cLetterEnd}5`);
+  ws.mergeCells(`${cLetterStart}6:${cLetterEnd}6`);
+  ws.mergeCells(`${cLetterStart}7:${cLetterEnd}7`);
+  ws.mergeCells(`${cLetterStart}8:${cLetterEnd}8`);
+
+  // Accent bar row 5
+  for (let c = cStart; c <= cEnd; c++) {
+    const cell = ws.getRow(5).getCell(c);
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: accentHex } };
+  }
+
+  // White card interior rows 6..8 + outer card border
+  for (let r = 6; r <= 8; r++) {
+    for (let c = cStart; c <= cEnd; c++) {
+      const cell = ws.getRow(r).getCell(c);
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.white } };
+      cell.border = {
+        left: c === cStart ? { style: "thin", color: { argb: COLORS.border } } : undefined,
+        right: c === cEnd ? { style: "thin", color: { argb: COLORS.border } } : undefined,
+        bottom: r === 8 ? { style: "thin", color: { argb: COLORS.border } } : undefined,
+      };
+    }
+  }
+
+  const lbl = ws.getCell(`${cLetterStart}6`);
+  lbl.value = label;
+  lbl.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+  lbl.alignment = { vertical: "bottom", horizontal: "left", indent: 1 };
+
+  const val = ws.getCell(`${cLetterStart}7`);
+  val.value = { formula, result };
+  val.font = { name: "Calibri", size: 17, bold: true, color: { argb: COLORS.navy } };
+  val.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  val.numFmt = numFmt;
+
+  const sub = ws.getCell(`${cLetterStart}8`);
+  sub.value = subFormula.startsWith("=")
+    ? { formula: subFormula.slice(1), result: subResult }
+    : subResult;
+  sub.font = { name: "Calibri", size: 9, bold: true, color: { argb: subColor } };
+  sub.alignment = { vertical: "top", horizontal: "left", indent: 1 };
+}
+
+function styleChartCardFrame(
+  ws: ExcelJS.Worksheet,
+  cStart: number,
+  cEnd: number,
+  cLetterStart: string,
+  cLetterEnd: string,
+  rStart: number,
+  rEnd: number,
+  headerTitle: string
+): void {
+  ws.getRow(rStart).height = 22;
+  for (let r = rStart + 1; r <= rEnd; r++) {
+    ws.getRow(r).height = 20;
+  }
+
+  ws.mergeCells(`${cLetterStart}${rStart}:${cLetterEnd}${rStart}`);
+  const hdr = ws.getCell(`${cLetterStart}${rStart}`);
+  hdr.value = headerTitle;
+  hdr.font = { name: "Calibri", size: 10, bold: true, color: { argb: COLORS.navy } };
+  hdr.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+
+  for (let r = rStart; r <= rEnd; r++) {
+    for (let c = cStart; c <= cEnd; c++) {
+      const cell = ws.getRow(r).getCell(c);
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: r === rStart ? COLORS.slateSoft : COLORS.white },
+      };
+      cell.border = {
+        top: r === rStart ? { style: "thin", color: { argb: COLORS.border } } : undefined,
+        bottom:
+          r === rEnd
+            ? { style: "thin", color: { argb: COLORS.border } }
+            : r === rStart
+              ? { style: "thin", color: { argb: COLORS.borderLight } }
+              : undefined,
+        left: c === cStart ? { style: "thin", color: { argb: COLORS.border } } : undefined,
+        right: c === cEnd ? { style: "thin", color: { argb: COLORS.border } } : undefined,
+      };
+    }
+  }
+}
+
+function styleSummaryPanelHeader(
+  ws: ExcelJS.Worksheet,
+  cStart: number,
+  cEnd: number,
+  cLetterStart: string,
+  cLetterEnd: string,
+  rowIdx: number,
+  title: string
+): void {
+  ws.getRow(rowIdx).height = 23;
+  ws.mergeCells(`${cLetterStart}${rowIdx}:${cLetterEnd}${rowIdx}`);
+  const cell = ws.getCell(`${cLetterStart}${rowIdx}`);
+  cell.value = title;
+  cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: COLORS.white } };
+  cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  for (let c = cStart; c <= cEnd; c++) {
+    ws.getRow(rowIdx).getCell(c).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: COLORS.navyMid },
+    };
+  }
+}
+
 function styleTitleBanner(
   ws: ExcelJS.Worksheet,
   title: string,
@@ -47,25 +258,25 @@ function styleTitleBanner(
   ws.mergeCells(`A1:${lastColLetter}1`);
   const titleCell = ws.getCell("A1");
   titleCell.value = title;
-  titleCell.font = { name: "Calibri", size: 16, bold: true, color: { argb: COLORS.white } };
+  titleCell.font = { name: "Calibri", size: 15, bold: true, color: { argb: COLORS.white } };
   titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.navy } };
   titleCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
-  ws.getRow(1).height = 34;
+  ws.getRow(1).height = 32;
 
   ws.mergeCells(`A2:${lastColLetter}2`);
   const subCell = ws.getCell("A2");
   subCell.value = subtitle;
-  subCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: COLORS.textMuted } };
+  subCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: COLORS.textBody } };
   subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.indigoSoft } };
   subCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
   ws.getRow(2).height = 22;
 }
 
 function styleTableHeader(row: ExcelJS.Row, startCol: number, endCol: number, bg = COLORS.navyMid) {
-  row.height = 25;
+  row.height = 24;
   for (let c = startCol; c <= endCol; c++) {
     const cell = row.getCell(c);
-    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: COLORS.white } };
+    cell.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: COLORS.white } };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bg } };
     cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     cell.border = BORDER_THIN;
@@ -74,13 +285,20 @@ function styleTableHeader(row: ExcelJS.Row, startCol: number, endCol: number, bg
 
 function styleDataCell(
   cell: ExcelJS.Cell,
-  options?: { numFmt?: string; isInput?: boolean; align?: "left" | "center" | "right"; bold?: boolean; bg?: string }
+  options?: {
+    numFmt?: string;
+    isInput?: boolean;
+    align?: "left" | "center" | "right";
+    bold?: boolean;
+    bg?: string;
+    textColor?: string;
+  }
 ) {
   cell.font = {
     name: "Calibri",
-    size: 10,
+    size: 9.5,
     bold: Boolean(options?.bold),
-    color: { argb: COLORS.textDark },
+    color: { argb: options?.textColor ?? COLORS.textDark },
   };
   if (options?.bg) {
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: options.bg } };
@@ -99,45 +317,6 @@ function styleDataCell(
   }
 }
 
-function styleKpiCard(
-  ws: ExcelJS.Worksheet,
-  colStart: string,
-  colEnd: string,
-  rowLabel: number,
-  rowVal: number,
-  label: string,
-  formula: string,
-  result: number | Date,
-  numFmt = INR_FMT,
-  accentHex = COLORS.indigo
-) {
-  ws.mergeCells(`${colStart}${rowLabel}:${colEnd}${rowLabel}`);
-  ws.mergeCells(`${colStart}${rowVal}:${colEnd}${rowVal}`);
-
-  const lbl = ws.getCell(`${colStart}${rowLabel}`);
-  lbl.value = label;
-  lbl.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.white } };
-  lbl.fill = { type: "pattern", pattern: "solid", fgColor: { argb: accentHex } };
-  lbl.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
-  lbl.border = {
-    top: { style: "thin", color: { argb: COLORS.border } },
-    left: { style: "thin", color: { argb: COLORS.border } },
-    right: { style: "thin", color: { argb: COLORS.border } },
-  };
-
-  const val = ws.getCell(`${colStart}${rowVal}`);
-  val.value = { formula, result };
-  val.font = { name: "Calibri", size: 15, bold: true, color: { argb: COLORS.navy } };
-  val.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.white } };
-  val.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
-  val.numFmt = numFmt;
-  val.border = {
-    bottom: { style: "thin", color: { argb: COLORS.border } },
-    left: { style: "thin", color: { argb: COLORS.border } },
-    right: { style: "thin", color: { argb: COLORS.border } },
-  };
-}
-
 function addInstructionsSheet(
   wb: ExcelJS.Workbook,
   workbookTitle: string,
@@ -148,7 +327,7 @@ function addInstructionsSheet(
   styleTitleBanner(
     ws,
     `${workbookTitle} — Setup & Usage Guide`,
-    "Compatible with Microsoft Excel (.xlsx) and Google Sheets (File -> Import -> Upload).",
+    "Works seamlessly in Google Sheets (File -> Import -> Upload) and Microsoft Excel.",
     "C"
   );
 
@@ -163,7 +342,7 @@ function addInstructionsSheet(
 
   steps.forEach(([section, detail], idx) => {
     const r = ws.getRow(5 + idx);
-    r.height = 36;
+    r.height = 34;
     r.getCell(1).value = idx + 1;
     r.getCell(2).value = section;
     r.getCell(3).value = detail;
@@ -175,7 +354,7 @@ function addInstructionsSheet(
 }
 
 // ============================================================================
-// 1. PRO MULTI-LOAN & PREPAYMENT PLANNER (WITH FULL PAYMENT TRACKING & HOW PAID)
+// 1. PRO MULTI-LOAN & PREPAYMENT PLANNER (EXECUTIVE BI DASHBOARD + HOW PAID)
 // ============================================================================
 async function buildProMultiLoanWorkbook(): Promise<void> {
   const wb = new ExcelJS.Workbook();
@@ -190,7 +369,6 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     ["Working Capital Line", "Axis Bank", 200000, 0.125, 24, 1500],
   ];
 
-  // Sample EMI & Prepayment records across all payment modes ("How Paid")
   // [ID, Date, LoanName, Inst#, Type, Mode, SourceAccount, TotalPaid, PrincipalPart, InterestPart, UTR, Status, Notes]
   const samplePayments: Array<[string, Date, string, number, string, string, string, number, number, number, string, string, string]> = [
     ["PAY-001", new Date("2026-07-05"), "Shop Expansion Loan", 1, "Regular EMI", "Auto-Debit (NACH)", "HDFC Current A/c", 25202, 15702, 9500, "NACH-7701", "Paid - On Time", "July monthly NACH debit"],
@@ -215,50 +393,167 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   const totalIntPaid = samplePayments.reduce((s, p) => s + p[9], 0);
   const totalRemBal = totalPrincipal - totalPrinPaid;
 
-  // 1) Executive Dashboard (gridlines OFF for crisp modern dashboard card layout)
+  // TAB 1: Pure Visual Executive Dashboard (Rows 1..48)
   const dash = wb.addWorksheet("Executive Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  dash.views = [{ showGridLines: false }];
-  styleTitleBanner(
+  paintDashboardCanvas(dash, 49);
+  styleDashBanner(
     dash,
-    "Multi-Loan Portfolio, EMI Payment & How-Paid Executive Dashboard",
-    "All totals, repayment progress, remaining balances, and payment-mode charts update automatically from Loan Inputs & Payment History.",
-    "L"
+    "Multi-Loan Portfolio & EMI Repayment Dashboard",
+    "Executive visual report synced live with Loan Portfolio & Payment History (including How-We-Paid modes).",
+    "FY 2026–27  ·  INR (₹)  ·  LIVE"
   );
 
-  // Top 6 Executive KPI Cards
-  dash.getRow(4).height = 20;
-  dash.getRow(5).height = 30;
-  styleKpiCard(dash, "A", "B", 4, 5, "TOTAL LOAN PRINCIPAL", "SUM(C9:C14)", totalPrincipal, INR_FMT, COLORS.navyMid);
-  styleKpiCard(dash, "C", "D", 4, 5, "TOTAL PAID TO DATE", "SUM(I9:I14)", totalPaidAll, INR_FMT, COLORS.indigo);
-  styleKpiCard(dash, "E", "F", 4, 5, "PRINCIPAL REPAID", "SUM(J9:J14)", totalPrinPaid, INR_FMT, COLORS.teal);
-  styleKpiCard(dash, "G", "H", 4, 5, "REMAINING BALANCE", "SUM(L9:L14)", totalRemBal, INR_FMT, "FFDC2626");
-  styleKpiCard(dash, "I", "J", 4, 5, "INTEREST PAID TO DATE", "SUM(K9:K14)", totalIntPaid, INR_FMT, "FFD97706");
-  styleKpiCard(dash, "K", "L", 4, 5, "OVERALL REPAYMENT %", "IFERROR(E5/A5,0)", totalPrinPaid / totalPrincipal, PCT_FMT, "FF16A34A");
+  // 4 Floating White KPI Cards (Rows 5..8)
+  styleDashKpiCard(
+    dash, 2, 4, "B", "D", COLORS.indigo,
+    "TOTAL SANCTIONED LOAN",
+    "SUM('Loan Portfolio'!C5:C10)", totalPrincipal, INR_FMT,
+    `=COUNTA('Loan Portfolio'!A5:A10)&" active loans tracked"`,
+    `${sampleLoans.length} active loans tracked`, COLORS.textMuted
+  );
+  styleDashKpiCard(
+    dash, 6, 8, "F", "H", COLORS.teal,
+    "TOTAL PAID TO DATE",
+    "SUM('Loan Portfolio'!I5:I10)", totalPaidAll, INR_FMT,
+    `=COUNT('Payment History'!H5:H400)&" EMI & prepay entries"`,
+    `${samplePayments.length} EMI & prepay entries`, COLORS.green
+  );
+  styleDashKpiCard(
+    dash, 10, 12, "J", "L", COLORS.amber,
+    "REMAINING BALANCE",
+    "SUM('Loan Portfolio'!L5:L10)", totalRemBal, INR_FMT,
+    `="Interest paid: "&TEXT(SUM('Loan Portfolio'!K5:K10),"₹#,##0")`,
+    `Interest paid: ₹${totalIntPaid.toLocaleString("en-IN")}`, COLORS.amberText
+  );
+  styleDashKpiCard(
+    dash, 14, 16, "N", "P", COLORS.green,
+    "OVERALL PRINCIPAL REPAID",
+    "IFERROR(SUM('Loan Portfolio'!J5:J10)/B7,0)", totalPrinPaid / totalPrincipal, PCT_FMT,
+    `="Repaid: "&TEXT(SUM('Loan Portfolio'!J5:J10),"₹#,##0")`,
+    `Repaid: ₹${totalPrinPaid.toLocaleString("en-IN")}`, COLORS.green
+  );
 
-  // Section 1: Loan Portfolio & Live Balance Table (rows 7..14)
-  dash.getCell("A7").value = "1. Active Loan Portfolio & Live Repayment Progress (Edit light-blue inputs; payments update from Payment History tab)";
-  dash.getCell("A7").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
+  // 4 Immediately Visible White-Framed Chart Containers (Rows 10..23 & 25..38)
+  styleChartCardFrame(dash, 2, 8, "B", "H", 10, 23, "Portfolio Share — Principal Repaid vs. Remaining vs. Interest");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 10, 23, "Monthly EMI vs. Prepayment Cash Outflow Trend (Jul–Dec)");
+  styleChartCardFrame(dash, 2, 8, "B", "H", 25, 38, "How We Paid — Payment Mode Breakdown (NACH / UPI / Bank / Cash)");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 25, 38, "Loan-by-Loan Progress — Principal vs. Repaid vs. Remaining");
 
-  styleTableHeader(dash.getRow(8), 1, 13, COLORS.navyMid);
+  // Bottom Executive Snapshot Strip (Rows 40..47)
+  styleSummaryPanelHeader(dash, 2, 8, "B", "H", 40, "Active Loan Portfolio Snapshot (Edit on Loan Portfolio tab)");
+  const snapHeadersL = [
+    { cols: [2, 3], merge: "B41:C41", label: "Loan Name" },
+    { cols: [4, 4], merge: "", label: "Principal" },
+    { cols: [5, 6], merge: "E41:F41", label: "Total Paid" },
+    { cols: [7, 7], merge: "", label: "Remaining" },
+    { cols: [8, 8], merge: "", label: "% Paid" },
+  ];
+  dash.getRow(41).height = 20;
+  snapHeadersL.forEach((h) => {
+    if (h.merge) dash.mergeCells(h.merge);
+    const cell = dash.getRow(41).getCell(h.cols[0]);
+    cell.value = h.label;
+    for (let c = h.cols[0]; c <= h.cols[1]; c++) {
+      const cc = dash.getRow(41).getCell(c);
+      cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+      cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+      cc.border = BORDER_THIN;
+      cc.alignment = { vertical: "middle", horizontal: c <= 3 ? "left" : "right" };
+    }
+  });
+  for (let i = 0; i < 4; i++) {
+    const r = 42 + i;
+    const srcR = 5 + i;
+    dash.getRow(r).height = 20;
+    const s = sampleLoans[i];
+    const loanPays = samplePayments.filter((p) => p[2] === s[0]);
+    const paidSum = loanPays.reduce((a, b) => a + b[7], 0);
+    const prinSum = loanPays.reduce((a, b) => a + b[8], 0);
+
+    dash.mergeCells(`B${r}:C${r}`);
+    dash.mergeCells(`E${r}:F${r}`);
+
+    const cName = dash.getRow(r).getCell(2);
+    cName.value = { formula: `'Loan Portfolio'!A${srcR}`, result: s[0] };
+    styleDataCell(cName, { bold: true });
+    styleDataCell(dash.getRow(r).getCell(3), { bold: true });
+
+    const cPrin = dash.getRow(r).getCell(4);
+    cPrin.value = { formula: `'Loan Portfolio'!C${srcR}`, result: s[2] };
+    styleDataCell(cPrin, { numFmt: INR_FMT, align: "right" });
+
+    const cPaid = dash.getRow(r).getCell(5);
+    cPaid.value = { formula: `'Loan Portfolio'!I${srcR}`, result: paidSum };
+    styleDataCell(cPaid, { numFmt: INR_FMT, align: "right" });
+    styleDataCell(dash.getRow(r).getCell(6), { numFmt: INR_FMT, align: "right" });
+
+    const cRem = dash.getRow(r).getCell(7);
+    cRem.value = { formula: `'Loan Portfolio'!L${srcR}`, result: s[2] - prinSum };
+    styleDataCell(cRem, { numFmt: INR_FMT, align: "right", bold: true });
+
+    const cPct = dash.getRow(r).getCell(8);
+    cPct.value = { formula: `'Loan Portfolio'!M${srcR}`, result: prinSum / s[2] };
+    styleDataCell(cPct, { numFmt: PCT_FMT, align: "right", bold: true, textColor: COLORS.greenText, bg: COLORS.greenSoft });
+  }
+
+  styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "How We Paid — Payment Mode Breakdown (Live)");
+  dash.getRow(41).height = 20;
+  dash.mergeCells("J41:L41");
+  dash.mergeCells("M41:N41");
+  dash.getRow(41).getCell(10).value = "Payment Mode";
+  dash.getRow(41).getCell(13).value = "# Entries";
+  dash.getRow(41).getCell(15).value = "Total Paid";
+  dash.getRow(41).getCell(16).value = "% Share";
+  for (let c = 10; c <= 16; c++) {
+    const cc = dash.getRow(41).getCell(c);
+    cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cc.border = BORDER_THIN;
+    cc.alignment = { vertical: "middle", horizontal: c <= 12 ? "left" : "right" };
+  }
+  const modes = ["Auto-Debit (NACH)", "UPI", "Bank Transfer (NEFT/IMPS)", "Cash", "Cheque", "Debit Card"];
+  modes.forEach((m, idx) => {
+    const r = 42 + idx;
+    const srcR = 16 + idx;
+    dash.getRow(r).height = 20;
+    const matches = samplePayments.filter((p) => p[5] === m);
+    const mAmt = matches.reduce((a, b) => a + b[7], 0);
+    dash.mergeCells(`J${r}:L${r}`);
+    dash.mergeCells(`M${r}:N${r}`);
+
+    dash.getRow(r).getCell(10).value = { formula: `'Loan Portfolio'!A${srcR}`, result: m };
+    dash.getRow(r).getCell(13).value = { formula: `'Loan Portfolio'!B${srcR}`, result: matches.length };
+    dash.getRow(r).getCell(15).value = { formula: `'Loan Portfolio'!C${srcR}`, result: mAmt };
+    dash.getRow(r).getCell(16).value = { formula: `'Loan Portfolio'!D${srcR}`, result: mAmt / totalPaidAll };
+
+    styleDataCell(dash.getRow(r).getCell(10), { bold: true });
+    styleDataCell(dash.getRow(r).getCell(11), {});
+    styleDataCell(dash.getRow(r).getCell(12), {});
+    styleDataCell(dash.getRow(r).getCell(13), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(dash.getRow(r).getCell(14), {});
+    styleDataCell(dash.getRow(r).getCell(15), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(16), { numFmt: PCT_FMT, align: "right", bg: COLORS.indigoSoft, textColor: COLORS.indigo, bold: true });
+  });
+
+  // TAB 2: Loan Portfolio & Chart Data (Clean Structured Calculation Tab)
+  const port = wb.addWorksheet("Loan Portfolio", { properties: { tabColor: { argb: COLORS.navyMid } } });
+  port.views = [{ state: "frozen", ySplit: 4 }];
+  styleTitleBanner(
+    port,
+    "Loan Portfolio Inputs & Dashboard Summary Engine",
+    "Edit light-blue loan cells in rows 5–10. Payment totals, How-We-Paid mode splits, and monthly trends update from Payment History.",
+    "M"
+  );
+  styleTableHeader(port.getRow(4), 1, 13, COLORS.navyMid);
   [
-    "Loan Name",
-    "Lender",
-    "Principal",
-    "Rate %",
-    "Tenure (Mo)",
-    "Std EMI",
-    "Extra / Mo",
-    "# Payments",
-    "Total Paid",
-    "Principal Repaid",
-    "Interest Paid",
-    "Remaining Balance",
-    "% Repaid",
-  ].forEach((h, i) => (dash.getRow(8).getCell(i + 1).value = h));
+    "Loan Name", "Lender", "Principal", "Rate %", "Tenure (Mo)", "Std EMI",
+    "Extra / Mo", "# Payments", "Total Paid", "Principal Repaid", "Interest Paid",
+    "Remaining Balance", "% Repaid",
+  ].forEach((h, i) => (port.getRow(4).getCell(i + 1).value = h));
 
   for (let i = 0; i < 6; i++) {
-    const rIdx = 9 + i;
-    const row = dash.getRow(rIdx);
+    const rIdx = 5 + i;
+    const row = port.getRow(rIdx);
     row.height = 22;
     const s = sampleLoans[i];
     if (s) {
@@ -269,7 +564,6 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
       row.getCell(5).value = s[4];
       row.getCell(7).value = s[5];
     }
-
     const loanPays = s ? samplePayments.filter((p) => p[2] === s[0]) : [];
     const cnt = loanPays.length;
     const paidSum = loanPays.reduce((a, b) => a + b[7], 0);
@@ -279,34 +573,13 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
       ? Math.round((s[2] * (s[3] / 12) * Math.pow(1 + s[3] / 12, s[4])) / (Math.pow(1 + s[3] / 12, s[4]) - 1))
       : 0;
 
-    row.getCell(6).value = {
-      formula: `IF(OR(C${rIdx}<=0,E${rIdx}<=0),0,IFERROR(PMT(D${rIdx}/12,E${rIdx},-C${rIdx}),0))`,
-      result: stdEmi,
-    };
-    row.getCell(8).value = {
-      formula: `IF(A${rIdx}="",0,COUNTIF('Payment History'!$C$5:$C$400,A${rIdx}))`,
-      result: cnt,
-    };
-    row.getCell(9).value = {
-      formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$C$5:$C$400,A${rIdx}))`,
-      result: paidSum,
-    };
-    row.getCell(10).value = {
-      formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$I$5:$I$400,'Payment History'!$C$5:$C$400,A${rIdx}))`,
-      result: prinSum,
-    };
-    row.getCell(11).value = {
-      formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$J$5:$J$400,'Payment History'!$C$5:$C$400,A${rIdx}))`,
-      result: intSum,
-    };
-    row.getCell(12).value = {
-      formula: `IF(C${rIdx}<=0,0,MAX(0,C${rIdx}-J${rIdx}))`,
-      result: s ? Math.max(0, s[2] - prinSum) : 0,
-    };
-    row.getCell(13).value = {
-      formula: `IFERROR(J${rIdx}/C${rIdx},0)`,
-      result: s && s[2] > 0 ? prinSum / s[2] : 0,
-    };
+    row.getCell(6).value = { formula: `IF(OR(C${rIdx}<=0,E${rIdx}<=0),0,IFERROR(PMT(D${rIdx}/12,E${rIdx},-C${rIdx}),0))`, result: stdEmi };
+    row.getCell(8).value = { formula: `IF(A${rIdx}="",0,COUNTIF('Payment History'!$C$5:$C$400,A${rIdx}))`, result: cnt };
+    row.getCell(9).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$C$5:$C$400,A${rIdx}))`, result: paidSum };
+    row.getCell(10).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$I$5:$I$400,'Payment History'!$C$5:$C$400,A${rIdx}))`, result: prinSum };
+    row.getCell(11).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$J$5:$J$400,'Payment History'!$C$5:$C$400,A${rIdx}))`, result: intSum };
+    row.getCell(12).value = { formula: `IF(C${rIdx}<=0,0,MAX(0,C${rIdx}-J${rIdx}))`, result: s ? Math.max(0, s[2] - prinSum) : 0 };
+    row.getCell(13).value = { formula: `IFERROR(J${rIdx}/C${rIdx},0)`, result: s && s[2] > 0 ? prinSum / s[2] : 0 };
 
     styleDataCell(row.getCell(1), { isInput: true, bold: true });
     styleDataCell(row.getCell(2), { isInput: true });
@@ -323,60 +596,51 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(row.getCell(13), { numFmt: PCT_FMT, align: "right", bold: true });
   }
 
-  // Section 2: "How We Paid" Payment Mode Breakdown (A17:D23) + Portfolio Balance Share (A25:B27) + Monthly Cash Outflow (F17:I23)
-  dash.getCell("A16").value = "2. How We Paid — Payment Mode Breakdown";
-  dash.getCell("A16").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(17), 1, 4, COLORS.indigo);
-  ["Payment Mode", "# Payments", "Amount Paid", "% Share"].forEach(
-    (h, idx) => (dash.getRow(17).getCell(idx + 1).value = h)
-  );
-
-  const modes = ["Auto-Debit (NACH)", "UPI", "Bank Transfer (NEFT/IMPS)", "Cash", "Cheque", "Debit Card"];
+  // How We Paid Mode Breakdown (A15:D21)
+  port.getCell("A14").value = "How We Paid — Payment Mode Summary";
+  port.getCell("A14").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
+  styleTableHeader(port.getRow(15), 1, 4, COLORS.indigo);
+  ["Payment Mode", "# Payments", "Amount Paid", "% Share"].forEach((h, i) => (port.getRow(15).getCell(i + 1).value = h));
   modes.forEach((mode, idx) => {
-    const rIdx = 18 + idx;
-    const row = dash.getRow(rIdx);
+    const rIdx = 16 + idx;
+    const row = port.getRow(rIdx);
     row.height = 21;
     const matches = samplePayments.filter((p) => p[5] === mode);
     const mAmt = matches.reduce((a, b) => a + b[7], 0);
     row.getCell(1).value = mode;
     row.getCell(2).value = { formula: `COUNTIF('Payment History'!$F$5:$F$400,A${rIdx})`, result: matches.length };
     row.getCell(3).value = { formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$F$5:$F$400,A${rIdx})`, result: mAmt };
-    row.getCell(4).value = { formula: `IFERROR(C${rIdx}/SUM($C$18:$C$23),0)`, result: totalPaidAll > 0 ? mAmt / totalPaidAll : 0 };
-
+    row.getCell(4).value = { formula: `IFERROR(C${rIdx}/SUM($C$16:$C$21),0)`, result: mAmt / totalPaidAll };
     styleDataCell(row.getCell(1), { bold: true });
     styleDataCell(row.getCell(2), { numFmt: INT_FMT, align: "center" });
     styleDataCell(row.getCell(3), { numFmt: INR_FMT, align: "right", bold: true });
     styleDataCell(row.getCell(4), { numFmt: PCT_FMT, align: "right" });
   });
 
-  // Compact Repayment Progress Helper Table (A25:B27) for Donut Chart 1
-  dash.getCell("A25").value = "Repayment Summary";
-  dash.getCell("A25").font = { name: "Calibri", size: 10, bold: true, color: { argb: COLORS.white } };
-  dash.getCell("B25").value = "Amount (₹)";
-  dash.getCell("B25").font = { name: "Calibri", size: 10, bold: true, color: { argb: COLORS.white } };
-  styleTableHeader(dash.getRow(25), 1, 2, COLORS.navyMid);
+  // Portfolio Share Helper (A24:B27)
+  styleTableHeader(port.getRow(24), 1, 2, COLORS.navyMid);
+  port.getRow(24).getCell(1).value = "Portfolio Split";
+  port.getRow(24).getCell(2).value = "Amount (₹)";
+  [
+    ["Principal Repaid", "SUM(J5:J10)", totalPrinPaid],
+    ["Remaining Principal", "SUM(L5:L10)", totalRemBal],
+    ["Interest Paid", "SUM(K5:K10)", totalIntPaid],
+  ].forEach(([lbl, f, res], idx) => {
+    const r = 25 + idx;
+    port.getRow(r).getCell(1).value = lbl as string;
+    port.getRow(r).getCell(2).value = { formula: f as string, result: res as number };
+    styleDataCell(port.getRow(r).getCell(1), { bold: true });
+    styleDataCell(port.getRow(r).getCell(2), { numFmt: INR_FMT, align: "right" });
+  });
 
-  dash.getRow(26).getCell(1).value = "Principal Repaid";
-  dash.getRow(26).getCell(2).value = { formula: "E5", result: totalPrinPaid };
-  styleDataCell(dash.getRow(26).getCell(1), { bold: true });
-  styleDataCell(dash.getRow(26).getCell(2), { numFmt: INR_FMT, align: "right" });
-
-  dash.getRow(27).getCell(1).value = "Remaining Principal";
-  dash.getRow(27).getCell(2).value = { formula: "G5", result: totalRemBal };
-  styleDataCell(dash.getRow(27).getCell(1), { bold: true });
-  styleDataCell(dash.getRow(27).getCell(2), { numFmt: INR_FMT, align: "right" });
-
-  // Section 3: Monthly EMI & Prepayment Cash Outflow Trend (F17:J23, Jul–Dec 2026)
-  dash.getCell("F16").value = "3. Monthly EMI vs. Prepayment Cash Outflow Trend (Jul–Dec 2026)";
-  dash.getCell("F16").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(17), 6, 10, COLORS.teal);
-  ["Month Start", "Month", "Regular EMI", "Extra Prepay", "Total Outflow"].forEach(
-    (h, idx) => (dash.getRow(17).getCell(6 + idx).value = h)
-  );
-
+  // Monthly Trend Table (F15:J21)
+  port.getCell("F14").value = "Monthly EMI vs. Prepayment Cash Outflow Trend (Jul–Dec 2026)";
+  port.getCell("F14").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
+  styleTableHeader(port.getRow(15), 6, 10, COLORS.teal);
+  ["Month Start", "Month", "Regular EMI", "Extra Prepay", "Total Outflow"].forEach((h, i) => (port.getRow(15).getCell(6 + i).value = h));
   for (let i = 0; i < 6; i++) {
-    const rIdx = 18 + i;
-    const row = dash.getRow(rIdx);
+    const rIdx = 16 + i;
+    const row = port.getRow(rIdx);
     const dt = new Date(Date.UTC(2026, 6 + i, 1));
     const mStr = dt.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
     const monthPays = samplePayments.filter((p) => p[1].getUTCMonth() === 6 + i);
@@ -385,14 +649,8 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
 
     row.getCell(6).value = dt;
     row.getCell(7).value = { formula: `TEXT(F${rIdx},"mmm yyyy")`, result: mStr };
-    row.getCell(8).value = {
-      formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$E$5:$E$400,"Regular EMI",'Payment History'!$B$5:$B$400,">="&F${rIdx},'Payment History'!$B$5:$B$400,"<="&EOMONTH(F${rIdx},0))`,
-      result: regSum,
-    };
-    row.getCell(9).value = {
-      formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$E$5:$E$400,"<>Regular EMI",'Payment History'!$B$5:$B$400,">="&F${rIdx},'Payment History'!$B$5:$B$400,"<="&EOMONTH(F${rIdx},0))`,
-      result: preSum,
-    };
+    row.getCell(8).value = { formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$E$5:$E$400,"Regular EMI",'Payment History'!$B$5:$B$400,">="&F${rIdx},'Payment History'!$B$5:$B$400,"<="&EOMONTH(F${rIdx},0))`, result: regSum };
+    row.getCell(9).value = { formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$E$5:$E$400,"<>Regular EMI",'Payment History'!$B$5:$B$400,">="&F${rIdx},'Payment History'!$B$5:$B$400,"<="&EOMONTH(F${rIdx},0))`, result: preSum };
     row.getCell(10).value = { formula: `H${rIdx}+I${rIdx}`, result: regSum + preSum };
 
     styleDataCell(row.getCell(6), { numFmt: DATE_FMT, align: "center" });
@@ -401,34 +659,22 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right", bold: true });
   }
+  [24, 15, 15, 11, 12, 13, 13, 12, 14, 15, 14, 16, 11].forEach((w, i) => (port.getColumn(i + 1).width = w));
 
-  // Row 29+ reserved cleanly for the 4 native charts!
-  [22, 14, 15, 10, 12, 13, 13, 12, 14, 15, 14, 16, 11].forEach((w, i) => (dash.getColumn(i + 1).width = w));
-
-  // 2) Payment History Tab (Full tracking + "How We Paid")
+  // TAB 3: Payment History
   const hist = wb.addWorksheet("Payment History", { properties: { tabColor: { argb: COLORS.teal } } });
   hist.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(
     hist,
     "EMI Payment History & How-We-Paid Ledger",
-    "Log every EMI & Extra Prepayment here. Select Loan Name, Payment Type & Payment Mode from dropdowns—Executive Dashboard updates automatically.",
+    "Log every EMI & Extra Prepayment here. Pick Loan Name, Payment Type & Payment Mode from dropdowns.",
     "M"
   );
   styleTableHeader(hist.getRow(4), 1, 13, COLORS.indigo);
   [
-    "Payment ID",
-    "Payment Date",
-    "Loan Name",
-    "Inst #",
-    "Payment Type",
-    "Payment Mode (How Paid)",
-    "Paid From Account",
-    "Total Paid",
-    "Principal Paid",
-    "Interest Paid",
-    "UTR / Receipt #",
-    "Status",
-    "Notes",
+    "Payment ID", "Payment Date", "Loan Name", "Inst #", "Payment Type",
+    "Payment Mode (How Paid)", "Paid From Account", "Total Paid", "Principal Paid",
+    "Interest Paid", "UTR / Receipt #", "Status", "Notes",
   ].forEach((h, i) => (hist.getRow(4).getCell(i + 1).value = h));
 
   for (let i = 0; i < 300; i++) {
@@ -451,8 +697,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
       row.getCell(12).value = s[11];
       row.getCell(13).value = s[12];
     }
-
-    row.getCell(3).dataValidation = { type: "list", allowBlank: true, formulae: ["='Executive Dashboard'!$A$9:$A$14"] };
+    row.getCell(3).dataValidation = { type: "list", allowBlank: true, formulae: ["='Loan Portfolio'!$A$5:$A$10"] };
     row.getCell(5).dataValidation = { type: "list", allowBlank: true, formulae: ['"Regular EMI,Extra Prepayment,Part-Closure"'] };
     row.getCell(6).dataValidation = { type: "list", allowBlank: true, formulae: ['"Auto-Debit (NACH),UPI,Bank Transfer (NEFT/IMPS),Cash,Cheque,Debit Card"'] };
     row.getCell(12).dataValidation = { type: "list", allowBlank: true, formulae: ['"Paid - On Time,Paid - Late,Prepayment,Pending"'] };
@@ -473,10 +718,10 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   }
   [12, 14, 22, 9, 17, 24, 19, 14, 14, 14, 16, 15, 28].forEach((w, i) => (hist.getColumn(i + 1).width = w));
 
-  // 3) Monthly EMI Due vs Paid Calendar
+  // TAB 4: Monthly EMI Tracker
   const cal = wb.addWorksheet("Monthly EMI Tracker");
   cal.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(cal, "Monthly EMI Obligation vs. Paid Status Calendar", "Automatically compares expected EMIs against logged rows in Payment History.", "G");
+  styleTitleBanner(cal, "Monthly EMI Obligation vs. Paid Status Calendar", "Automatically tracks scheduled EMIs against logged payments.", "G");
   styleTableHeader(cal.getRow(4), 1, 7, COLORS.navyMid);
   ["Month Start", "Month", "Expected Total EMI", "Actual EMI Paid", "Extra Prepayments", "Remaining EMI Due", "Month Status"].forEach(
     (h, idx) => (cal.getRow(4).getCell(idx + 1).value = h)
@@ -492,20 +737,11 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     const expected = 62670;
     row.getCell(1).value = dt;
     row.getCell(2).value = { formula: `TEXT(A${rIdx},"mmm yyyy")`, result: dt.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) };
-    row.getCell(3).value = { formula: `'Executive Dashboard'!$F$9+'Executive Dashboard'!$F$10+'Executive Dashboard'!$F$11+'Executive Dashboard'!$F$12`, result: expected };
-    row.getCell(4).value = {
-      formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$E$5:$E$400,"Regular EMI",'Payment History'!$B$5:$B$400,">="&A${rIdx},'Payment History'!$B$5:$B$400,"<="&EOMONTH(A${rIdx},0))`,
-      result: regSum,
-    };
-    row.getCell(5).value = {
-      formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$E$5:$E$400,"<>Regular EMI",'Payment History'!$B$5:$B$400,">="&A${rIdx},'Payment History'!$B$5:$B$400,"<="&EOMONTH(A${rIdx},0))`,
-      result: preSum,
-    };
+    row.getCell(3).value = { formula: `SUM('Loan Portfolio'!$F$5:$F$10)`, result: expected };
+    row.getCell(4).value = { formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$E$5:$E$400,"Regular EMI",'Payment History'!$B$5:$B$400,">="&A${rIdx},'Payment History'!$B$5:$B$400,"<="&EOMONTH(A${rIdx},0))`, result: regSum };
+    row.getCell(5).value = { formula: `SUMIFS('Payment History'!$H$5:$H$400,'Payment History'!$E$5:$E$400,"<>Regular EMI",'Payment History'!$B$5:$B$400,">="&A${rIdx},'Payment History'!$B$5:$B$400,"<="&EOMONTH(A${rIdx},0))`, result: preSum };
     row.getCell(6).value = { formula: `MAX(0,C${rIdx}-D${rIdx})`, result: Math.max(0, expected - regSum) };
-    row.getCell(7).value = {
-      formula: `IF(D${rIdx}>=C${rIdx}-5,"Fully Paid",IF(D${rIdx}>0,"Partial Paid","Upcoming / Unpaid"))`,
-      result: regSum >= expected - 5 ? "Fully Paid" : regSum > 0 ? "Partial Paid" : "Upcoming / Unpaid",
-    };
+    row.getCell(7).value = { formula: `IF(D${rIdx}>=C${rIdx}-5,"Fully Paid",IF(D${rIdx}>0,"Partial Paid","Upcoming / Unpaid"))`, result: regSum >= expected - 5 ? "Fully Paid" : regSum > 0 ? "Partial Paid" : "Upcoming / Unpaid" };
 
     styleDataCell(row.getCell(1), { numFmt: DATE_FMT, align: "center" });
     styleDataCell(row.getCell(2), { bold: true, align: "center" });
@@ -517,28 +753,26 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   }
   [14, 14, 18, 18, 18, 18, 20].forEach((w, i) => (cal.getColumn(i + 1).width = w));
 
-  // 4) Loan 1 & 2 120-Month Amortization Schedules
+  // TAB 5 & 6: Loan 1 & Loan 2 Schedules
   const buildSchedule = (sheetName: string, loanRow: number) => {
     const ws = wb.addWorksheet(sheetName);
     ws.views = [{ state: "frozen", ySplit: 4 }];
     styleTitleBanner(
       ws,
-      `${sampleLoans[loanRow - 9]?.[0] ?? "Loan"} — Amortization & Lump-Sum Prepayment Schedule`,
-      "Linked directly to Executive Dashboard inputs. Type one-time prepayments in the Extra Lump Sum column.",
+      `${sampleLoans[loanRow - 5]?.[0] ?? "Loan"} — Amortization & Lump-Sum Prepayment Schedule`,
+      "Linked directly to Loan Portfolio inputs. Enter one-time prepayments in Extra Lump Sum.",
       "H"
     );
     styleTableHeader(ws.getRow(4), 1, 8, COLORS.navyMid);
     ["Month #", "Opening Balance", "Monthly Payment", "Extra Lump Sum", "Interest Charged", "Principal Repaid", "Closing Balance", "Status"].forEach(
       (h, i) => (ws.getRow(4).getCell(i + 1).value = h)
     );
-
-    const p = sampleLoans[loanRow - 9][2];
-    const rMonthly = sampleLoans[loanRow - 9][3] / 12;
-    const n = sampleLoans[loanRow - 9][4];
+    const p = sampleLoans[loanRow - 5][2];
+    const rMonthly = sampleLoans[loanRow - 5][3] / 12;
+    const n = sampleLoans[loanRow - 5][4];
     const stdEmi = (p * rMonthly * Math.pow(1 + rMonthly, n)) / (Math.pow(1 + rMonthly, n) - 1);
-    const payTotal = stdEmi + sampleLoans[loanRow - 9][5];
+    const payTotal = stdEmi + sampleLoans[loanRow - 5][5];
     let bal = p;
-
     for (let m = 1; m <= 120; m++) {
       const rIdx = 4 + m;
       const row = ws.getRow(rIdx);
@@ -549,25 +783,14 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
       const prin = open > 0 ? Math.min(open, Math.max(0, mPay - interest)) : 0;
       const close = Math.max(0, open - prin);
       bal = close;
-
       row.getCell(1).value = m;
-      row.getCell(2).value =
-        m === 1
-          ? { formula: `'Executive Dashboard'!C${loanRow}`, result: open }
-          : { formula: `G${rIdx - 1}`, result: open };
-      row.getCell(3).value = {
-        formula: `IF(B${rIdx}<=0,0,MIN(B${rIdx}+E${rIdx},'Executive Dashboard'!$F$${loanRow}+'Executive Dashboard'!$G$${loanRow}))`,
-        result: mPay,
-      };
+      row.getCell(2).value = m === 1 ? { formula: `'Loan Portfolio'!C${loanRow}`, result: open } : { formula: `G${rIdx - 1}`, result: open };
+      row.getCell(3).value = { formula: `IF(B${rIdx}<=0,0,MIN(B${rIdx}+E${rIdx},'Loan Portfolio'!$F$${loanRow}+'Loan Portfolio'!$G$${loanRow}))`, result: mPay };
       row.getCell(4).value = 0;
-      row.getCell(5).value = {
-        formula: `IF(B${rIdx}<=0,0,B${rIdx}*('Executive Dashboard'!$D$${loanRow}/12))`,
-        result: interest,
-      };
+      row.getCell(5).value = { formula: `IF(B${rIdx}<=0,0,B${rIdx}*('Loan Portfolio'!$D$${loanRow}/12))`, result: interest };
       row.getCell(6).value = { formula: `IF(B${rIdx}<=0,0,MIN(B${rIdx},MAX(0,C${rIdx}-E${rIdx})+D${rIdx}))`, result: prin };
       row.getCell(7).value = { formula: `MAX(0,B${rIdx}-F${rIdx})`, result: close };
       row.getCell(8).value = { formula: `IF(G${rIdx}<=0.5,"Paid Off","Active")`, result: close <= 0.5 ? "Paid Off" : "Active" };
-
       styleDataCell(row.getCell(1), { align: "center" });
       styleDataCell(row.getCell(2), { numFmt: INR_FMT, align: "right" });
       styleDataCell(row.getCell(3), { numFmt: INR_FMT, align: "right" });
@@ -579,14 +802,13 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     }
     [10, 18, 17, 16, 17, 17, 18, 12].forEach((w, i) => (ws.getColumn(i + 1).width = w));
   };
-  buildSchedule("Loan 1 Schedule", 9);
-  buildSchedule("Loan 2 Schedule", 10);
+  buildSchedule("Loan 1 Schedule", 5);
+  buildSchedule("Loan 2 Schedule", 6);
 
   addInstructionsSheet(wb, "Pro Multi-Loan & Payment Planner", [
-    ["1. Enter Your Loans", "On Executive Dashboard rows 9–14, fill light-blue cells with Loan Name, Lender, Principal, Rate %, Tenure (Months), and any planned Extra/Month."],
-    ["2. Record Payments & How Paid", "Go to Payment History and add every EMI or Extra Prepayment. Pick Payment Type and Payment Mode (Auto-Debit NACH, UPI, Bank Transfer, Cash, Cheque, Card)."],
-    ["3. Instant Balance & Charts", "As soon as you log a payment, Total Paid, Principal Repaid, Remaining Balance, % Repaid, Payment-Mode Donut, and Monthly Trend update automatically."],
-    ["4. Google Sheets Usage", "Open Google Sheets -> File -> Import -> Upload. All formulas and charts transfer cleanly."],
+    ["1. Enter Your Loans", "Open the Loan Portfolio tab (rows 5–10) and fill light-blue cells with Loan Name, Lender, Principal, Rate %, Tenure, and planned Extra/Mo."],
+    ["2. Log EMIs & How Paid", "Go to Payment History and record every EMI or Extra Prepayment with Payment Mode (Auto-Debit NACH, UPI, Bank Transfer, Cash, Cheque, Card)."],
+    ["3. Executive Dashboard", "Return to Executive Dashboard to view live KPIs, Repayment Split Donut, Monthly Cash Outflow Line, How-We-Paid Bar, and Loan-by-Loan Progress."],
   ]);
 
   await wb.xlsx.writeFile(path.join(OUTPUT_DIR, "pro-multi-loan-emi-planner.xlsx"));
@@ -636,55 +858,155 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
 
   const netSalesTotal = sampleSales.reduce((a, s) => a + (s[5] - s[6]), 0);
   const cashTotal = sampleSales.filter((s) => s[4] === "Cash").reduce((a, s) => a + (s[5] - s[6]), 0);
-  const upiTotal = sampleSales.filter((s) => s[4] === "UPI").reduce((a, s) => a + (s[5] - s[6]), 0);
-  const cardBankTotal = sampleSales.filter((s) => s[4] === "Card" || s[4] === "Bank Transfer").reduce((a, s) => a + (s[5] - s[6]), 0);
+  const digitalTotal = netSalesTotal - cashTotal;
   const expTotal = samplePurchases.reduce((a, p) => a + p[7], 0);
+  const netFlow = netSalesTotal - expTotal;
 
-  // 1) Dashboard (gridlines off)
+  // TAB 1: Executive Visual Dashboard
   const dash = wb.addWorksheet("Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  dash.views = [{ showGridLines: false }];
-  styleTitleBanner(
+  paintDashboardCanvas(dash, 49);
+  styleDashBanner(
     dash,
-    "Small Business Daily Sales, Expenses & Stock Executive Dashboard",
-    "Live KPIs, payment-mode share, 6-month revenue & profit trends, and low-stock alerts.",
-    "L"
+    "Small Business Sales, Expenses & Stock Dashboard",
+    "Live revenue trends, payment-mode collections, category outflows, and SKU stock health.",
+    "FY 2026–27  ·  INR (₹)  ·  LIVE"
   );
 
-  dash.getRow(4).height = 20;
-  dash.getRow(5).height = 28;
-  dash.getRow(7).height = 20;
-  dash.getRow(8).height = 28;
-
-  styleKpiCard(dash, "A", "B", 4, 5, "TOTAL SALES REVENUE", "SUM('Daily Sales'!I5:I500)", netSalesTotal, INR_FMT, COLORS.indigo);
-  styleKpiCard(dash, "C", "D", 4, 5, "CASH SALES", 'SUMIFS(\'Daily Sales\'!I5:I500,\'Daily Sales\'!F5:F500,"Cash")', cashTotal, INR_FMT, COLORS.navyMid);
-  styleKpiCard(dash, "E", "F", 4, 5, "UPI SALES", 'SUMIFS(\'Daily Sales\'!I5:I500,\'Daily Sales\'!F5:F500,"UPI")', upiTotal, INR_FMT, COLORS.teal);
-  styleKpiCard(dash, "G", "H", 4, 5, "CARD & BANK SALES", 'SUMIFS(\'Daily Sales\'!I5:I500,\'Daily Sales\'!F5:F500,"Card")+SUMIFS(\'Daily Sales\'!I5:I500,\'Daily Sales\'!F5:F500,"Bank Transfer")', cardBankTotal, INR_FMT, COLORS.indigo);
-  styleKpiCard(dash, "I", "J", 4, 5, "TOTAL OUTFLOWS (EXP/STOCK)", "SUM('Purchases & Expenses'!H5:H500)", expTotal, INR_FMT, "FFD97706");
-  styleKpiCard(dash, "K", "L", 4, 5, "NET OPERATING CASH FLOW", "A5-I5", netSalesTotal - expTotal, INR_FMT, "FF16A34A");
-
-  // Monthly Trend Table (A8:F14 for Jul–Dec 2026)
-  dash.getCell("A7").value = "1. Monthly Revenue vs. Outflows & Net Cash Flow (Jul–Dec 2026)";
-  dash.getCell("A7").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(8), 1, 6, COLORS.navyMid);
-  ["Month Start", "Month", "Total Sales", "Stock Purchases", "Shop Expenses", "Net Cash Flow"].forEach(
-    (h, idx) => (dash.getRow(8).getCell(idx + 1).value = h)
+  styleDashKpiCard(
+    dash, 2, 4, "B", "D", COLORS.indigo,
+    "TOTAL SALES REVENUE",
+    "SUM('Daily Sales'!I5:I500)", netSalesTotal, INR_FMT,
+    `=COUNT('Daily Sales'!I5:I500)&" bills logged"`,
+    `${sampleSales.length} bills logged`, COLORS.green
   );
+  styleDashKpiCard(
+    dash, 6, 8, "F", "H", COLORS.teal,
+    "UPI, CARD & BANK SALES",
+    `SUMIFS('Daily Sales'!I5:I500,'Daily Sales'!F5:F500,"UPI")+SUMIFS('Daily Sales'!I5:I500,'Daily Sales'!F5:F500,"Card")+SUMIFS('Daily Sales'!I5:I500,'Daily Sales'!F5:F500,"Bank Transfer")`,
+    digitalTotal, INR_FMT,
+    `="Cash counter: "&TEXT(SUMIFS('Daily Sales'!I5:I500,'Daily Sales'!F5:F500,"Cash"),"₹#,##0")`,
+    `Cash counter: ₹${cashTotal.toLocaleString("en-IN")}`, COLORS.textMuted
+  );
+  styleDashKpiCard(
+    dash, 10, 12, "J", "L", COLORS.amber,
+    "EXPENSES & STOCK RESTOCK",
+    "SUM('Purchases & Expenses'!H5:H500)", expTotal, INR_FMT,
+    `=COUNT('Purchases & Expenses'!H5:H500)&" outflow bills"`,
+    `${samplePurchases.length} outflow bills`, COLORS.amberText
+  );
+  styleDashKpiCard(
+    dash, 14, 16, "N", "P", COLORS.green,
+    "NET OPERATING CASH FLOW",
+    "B7-J7", netFlow, INR_FMT,
+    `="Operating margin: "&TEXT(IFERROR(N7/B7,0),"0.0%")`,
+    `Operating margin: ${((netFlow / netSalesTotal) * 100).toFixed(1)}%`, COLORS.green
+  );
+
+  styleChartCardFrame(dash, 2, 8, "B", "H", 10, 23, "6-Month Sales Revenue vs. Net Cash Flow Trend");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 10, 23, "How Customers Paid — Sales Payment Mode Share");
+  styleChartCardFrame(dash, 2, 8, "B", "H", 25, 38, "Outflow Category Breakdown (Restock, Rent, Staff, Utilities)");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 25, 38, "Monthly Sales vs. Stock Restock vs. Shop Expenses");
+
+  // Bottom Panels (Rows 40..47)
+  styleSummaryPanelHeader(dash, 2, 8, "B", "H", 40, "Inventory & Stock Health Monitor (Top 5 SKUs)");
+  dash.getRow(41).height = 20;
+  dash.mergeCells("B41:D41");
+  dash.getRow(41).getCell(2).value = "Product Name";
+  dash.getRow(41).getCell(5).value = "Cost";
+  dash.getRow(41).getCell(6).value = "Sell";
+  dash.getRow(41).getCell(7).value = "Stock";
+  dash.getRow(41).getCell(8).value = "Status";
+  for (let c = 2; c <= 8; c++) {
+    const cc = dash.getRow(41).getCell(c);
+    cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cc.border = BORDER_THIN;
+    cc.alignment = { vertical: "middle", horizontal: c <= 4 ? "left" : c === 8 ? "center" : "right" };
+  }
+  sampleSkus.forEach((sku, idx) => {
+    const r = 42 + idx;
+    const srcR = 5 + idx;
+    dash.getRow(r).height = 20;
+    const rec = samplePurchases.filter((p) => p[2] === sku[0] && p[1] === "Stock Restock").reduce((a, b) => a + b[3], 0);
+    const sold = sampleSales.filter((sl) => sl[2] === sku[0]).reduce((a, b) => a + b[3], 0);
+    const curr = sku[5] + rec - sold;
+    const st = curr <= 0 ? "Out of Stock" : curr <= sku[6] ? "Low Stock" : "In Stock";
+
+    dash.mergeCells(`B${r}:D${r}`);
+    dash.getRow(r).getCell(2).value = { formula: `'Inventory & Stock'!B${srcR}`, result: sku[1] };
+    dash.getRow(r).getCell(5).value = { formula: `'Inventory & Stock'!D${srcR}`, result: sku[3] };
+    dash.getRow(r).getCell(6).value = { formula: `'Inventory & Stock'!E${srcR}`, result: sku[4] };
+    dash.getRow(r).getCell(7).value = { formula: `'Inventory & Stock'!I${srcR}`, result: curr };
+    dash.getRow(r).getCell(8).value = { formula: `'Inventory & Stock'!K${srcR}`, result: st };
+
+    styleDataCell(dash.getRow(r).getCell(2), { bold: true });
+    styleDataCell(dash.getRow(r).getCell(3), {});
+    styleDataCell(dash.getRow(r).getCell(4), {});
+    styleDataCell(dash.getRow(r).getCell(5), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(dash.getRow(r).getCell(6), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(dash.getRow(r).getCell(7), { numFmt: INT_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(8), {
+      align: "center",
+      bold: true,
+      bg: st === "In Stock" ? COLORS.greenSoft : COLORS.amberSoft,
+      textColor: st === "In Stock" ? COLORS.greenText : COLORS.amberText,
+    });
+  });
+
+  styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "Sales by Payment Method Breakdown (Live)");
+  dash.getRow(41).height = 20;
+  dash.mergeCells("J41:L41");
+  dash.mergeCells("M41:O41");
+  dash.getRow(41).getCell(10).value = "Payment Method";
+  dash.getRow(41).getCell(13).value = "Total Collected";
+  dash.getRow(41).getCell(16).value = "% Share";
+  for (let c = 10; c <= 16; c++) {
+    const cc = dash.getRow(41).getCell(c);
+    cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cc.border = BORDER_THIN;
+    cc.alignment = { vertical: "middle", horizontal: c <= 12 ? "left" : "right" };
+  }
+  ["UPI", "Cash", "Card", "Bank Transfer"].forEach((m, idx) => {
+    const r = 42 + idx;
+    const srcR = 5 + idx;
+    dash.getRow(r).height = 20;
+    const val = sampleSales.filter((s) => s[4] === m).reduce((a, s) => a + (s[5] - s[6]), 0);
+    dash.mergeCells(`J${r}:L${r}`);
+    dash.mergeCells(`M${r}:O${r}`);
+    dash.getRow(r).getCell(10).value = { formula: `'Monthly Summary'!H${srcR}`, result: m };
+    dash.getRow(r).getCell(13).value = { formula: `'Monthly Summary'!I${srcR}`, result: val };
+    dash.getRow(r).getCell(16).value = { formula: `'Monthly Summary'!J${srcR}`, result: val / netSalesTotal };
+    styleDataCell(dash.getRow(r).getCell(10), { bold: true });
+    styleDataCell(dash.getRow(r).getCell(11), {});
+    styleDataCell(dash.getRow(r).getCell(12), {});
+    styleDataCell(dash.getRow(r).getCell(13), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(14), {});
+    styleDataCell(dash.getRow(r).getCell(15), {});
+    styleDataCell(dash.getRow(r).getCell(16), { numFmt: PCT_FMT, align: "right", bg: COLORS.indigoSoft, textColor: COLORS.indigo, bold: true });
+  });
+
+  // TAB 2: Monthly Summary (Structured Chart Data Engine)
+  const summ = wb.addWorksheet("Monthly Summary", { properties: { tabColor: { argb: COLORS.navyMid } } });
+  summ.views = [{ state: "frozen", ySplit: 4 }];
+  styleTitleBanner(summ, "Monthly Revenue, Payment Modes & Outflow Summary", "All summary metrics calculate dynamically from Daily Sales & Purchases & Expenses.", "J");
+
+  styleTableHeader(summ.getRow(4), 1, 6, COLORS.navyMid);
+  ["Month Start", "Month", "Total Sales", "Stock Restock", "Shop Expenses", "Net Cash Flow"].forEach((h, i) => (summ.getRow(4).getCell(i + 1).value = h));
   for (let m = 0; m < 6; m++) {
-    const rIdx = 9 + m;
-    const row = dash.getRow(rIdx);
+    const rIdx = 5 + m;
+    const row = summ.getRow(rIdx);
     row.height = 21;
     const dt = new Date(Date.UTC(2026, 6 + m, 1));
     const sSum = sampleSales.filter((s) => s[0].getUTCMonth() === 6 + m).reduce((a, s) => a + (s[5] - s[6]), 0);
     const rSum = samplePurchases.filter((p) => p[0].getUTCMonth() === 6 + m && p[1] === "Stock Restock").reduce((a, p) => a + p[7], 0);
     const eSum = samplePurchases.filter((p) => p[0].getUTCMonth() === 6 + m && p[1] === "Shop Expense").reduce((a, p) => a + p[7], 0);
-
     row.getCell(1).value = dt;
     row.getCell(2).value = { formula: `TEXT(A${rIdx},"mmm yyyy")`, result: dt.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) };
     row.getCell(3).value = { formula: `SUMIFS('Daily Sales'!$I$5:$I$500,'Daily Sales'!$A$5:$A$500,">="&A${rIdx},'Daily Sales'!$A$5:$A$500,"<="&EOMONTH(A${rIdx},0))`, result: sSum };
     row.getCell(4).value = { formula: `SUMIFS('Purchases & Expenses'!$H$5:$H$500,'Purchases & Expenses'!$B$5:$B$500,"Stock Restock",'Purchases & Expenses'!$A$5:$A$500,">="&A${rIdx},'Purchases & Expenses'!$A$5:$A$500,"<="&EOMONTH(A${rIdx},0))`, result: rSum };
     row.getCell(5).value = { formula: `SUMIFS('Purchases & Expenses'!$H$5:$H$500,'Purchases & Expenses'!$B$5:$B$500,"Shop Expense",'Purchases & Expenses'!$A$5:$A$500,">="&A${rIdx},'Purchases & Expenses'!$A$5:$A$500,"<="&EOMONTH(A${rIdx},0))`, result: eSum };
     row.getCell(6).value = { formula: `C${rIdx}-D${rIdx}-E${rIdx}`, result: sSum - rSum - eSum };
-
     styleDataCell(row.getCell(1), { numFmt: DATE_FMT, align: "center" });
     styleDataCell(row.getCell(2), { bold: true, align: "center" });
     styleDataCell(row.getCell(3), { numFmt: INR_FMT, align: "right" });
@@ -693,46 +1015,40 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(row.getCell(6), { numFmt: INR_FMT, align: "right", bold: true });
   }
 
-  // Payment Mode Breakdown Table (H8:J12)
-  dash.getCell("H7").value = "2. Sales by Payment Mode";
-  dash.getCell("H7").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(8), 8, 10, COLORS.indigo);
-  ["Payment Method", "Total Sales", "% Share"].forEach((h, i) => (dash.getRow(8).getCell(8 + i).value = h));
+  styleTableHeader(summ.getRow(4), 8, 10, COLORS.indigo);
+  ["Payment Method", "Total Sales", "% Share"].forEach((h, i) => (summ.getRow(4).getCell(8 + i).value = h));
   ["UPI", "Cash", "Card", "Bank Transfer"].forEach((m, idx) => {
-    const rIdx = 9 + idx;
-    const row = dash.getRow(rIdx);
+    const rIdx = 5 + idx;
+    const row = summ.getRow(rIdx);
     const val = sampleSales.filter((s) => s[4] === m).reduce((a, s) => a + (s[5] - s[6]), 0);
     row.getCell(8).value = m;
     row.getCell(9).value = { formula: `SUMIFS('Daily Sales'!$I$5:$I$500,'Daily Sales'!$F$5:$F$500,H${rIdx})`, result: val };
-    row.getCell(10).value = { formula: `IFERROR(I${rIdx}/SUM($I$9:$I$12),0)`, result: val / netSalesTotal };
+    row.getCell(10).value = { formula: `IFERROR(I${rIdx}/SUM($I$5:$I$8),0)`, result: val / netSalesTotal };
     styleDataCell(row.getCell(8), { bold: true });
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { numFmt: PCT_FMT, align: "right" });
   });
 
-  // Expense Category Breakdown (H15:J20)
-  dash.getCell("H14").value = "3. Outflow Category Breakdown";
-  dash.getCell("H14").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(15), 8, 10, COLORS.teal);
-  ["Category", "Amount", "% Share"].forEach((h, i) => (dash.getRow(15).getCell(8 + i).value = h));
+  styleTableHeader(summ.getRow(12), 8, 10, COLORS.teal);
+  ["Outflow Category", "Amount", "% Share"].forEach((h, i) => (summ.getRow(12).getCell(8 + i).value = h));
   ["Rent & Maintenance", "Stock Purchase", "Staff & Wages", "Utilities & Internet", "Packaging & Delivery"].forEach((cat, idx) => {
-    const rIdx = 16 + idx;
-    const row = dash.getRow(rIdx);
+    const rIdx = 13 + idx;
+    const row = summ.getRow(rIdx);
+    row.height = 21;
     const val = samplePurchases.filter((p) => p[5] === cat).reduce((a, p) => a + p[7], 0);
     row.getCell(8).value = cat;
     row.getCell(9).value = { formula: `SUMIFS('Purchases & Expenses'!$H$5:$H$500,'Purchases & Expenses'!$F$5:$F$500,H${rIdx})`, result: val };
-    row.getCell(10).value = { formula: `IFERROR(I${rIdx}/SUM($I$16:$I$20),0)`, result: val / expTotal };
+    row.getCell(10).value = { formula: `IFERROR(I${rIdx}/SUM($I$13:$I$17),0)`, result: val / expTotal };
     styleDataCell(row.getCell(8), { bold: true });
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { numFmt: PCT_FMT, align: "right" });
   });
+  [14, 14, 15, 16, 15, 15, 4, 24, 15, 12].forEach((w, i) => (summ.getColumn(i + 1).width = w));
 
-  [14, 14, 15, 16, 15, 15, 4, 22, 15, 12, 14, 14].forEach((w, i) => (dash.getColumn(i + 1).width = w));
-
-  // 2) Inventory & Stock Tab
+  // TAB 3: Inventory & Stock
   const inv = wb.addWorksheet("Inventory & Stock");
   inv.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(inv, "Inventory & SKU Stock Control", "Current Stock = Opening + Received - Sold. Links directly to Daily Sales & Restock purchases.", "M");
+  styleTitleBanner(inv, "Inventory & SKU Stock Control", "Current Stock = Opening + Received - Sold.", "M");
   styleTableHeader(inv.getRow(4), 1, 13, COLORS.navyMid);
   ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value"].forEach(
     (h, i) => (inv.getRow(4).getCell(i + 1).value = h)
@@ -761,7 +1077,6 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     row.getCell(11).value = s ? { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=0,"Out of Stock",IF(I${rIdx}<=J${rIdx},"Low Stock","In Stock")))`, result: statusStr } : { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=0,"Out of Stock",IF(I${rIdx}<=J${rIdx},"Low Stock","In Stock")))` };
     row.getCell(12).value = { formula: `IF(A${rIdx}="",0,I${rIdx}*D${rIdx})`, result: s ? curr * s[3] : 0 };
     row.getCell(13).value = { formula: `IF(A${rIdx}="",0,I${rIdx}*E${rIdx})`, result: s ? curr * s[4] : 0 };
-
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true });
     styleDataCell(row.getCell(3), { isInput: true });
@@ -778,10 +1093,10 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   }
   [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14].forEach((w, i) => (inv.getColumn(i + 1).width = w));
 
-  // 3) Daily Sales
+  // TAB 4: Daily Sales
   const sales = wb.addWorksheet("Daily Sales");
   sales.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(sales, "Daily Sales Entry & Counter Reconciliation", "Select SKU & Payment Method from dropdowns. Totals feed Dashboard & deduct Inventory live.", "J");
+  styleTitleBanner(sales, "Daily Sales Entry & Counter Reconciliation", "Select SKU & Payment Method from dropdowns.", "J");
   styleTableHeader(sales.getRow(4), 1, 10, COLORS.indigo);
   ["Date", "Bill #", "SKU", "Product Name", "Qty Sold", "Payment Method", "Gross Sale", "Discount", "Net Sale", "Notes"].forEach(
     (h, i) => (sales.getRow(4).getCell(i + 1).value = h)
@@ -819,7 +1134,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   }
   [14, 12, 12, 26, 11, 16, 14, 12, 14, 28].forEach((w, i) => (sales.getColumn(i + 1).width = w));
 
-  // 4) Purchases & Expenses
+  // TAB 5: Purchases & Expenses
   const exp = wb.addWorksheet("Purchases & Expenses");
   exp.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(exp, "Stock Purchases & Shop Expense Ledger", "Record stock restocks and operating expenses here.", "I");
@@ -860,17 +1175,17 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   [14, 15, 13, 13, 22, 22, 15, 14, 28].forEach((w, i) => (exp.getColumn(i + 1).width = w));
 
   addInstructionsSheet(wb, "Pro Daily Sales & Stock Control Sheet", [
-    ["1. Add SKUs", "Edit Inventory & Stock with your products, unit cost, selling price, opening stock, and reorder alerts."],
-    ["2. Log Sales & How Paid", "Enter daily sales on Daily Sales choosing Payment Method (Cash, UPI, Card, Bank Transfer). Stock deducts live."],
-    ["3. Log Restocks & Expenses", "Add Stock Restock entries (with SKU) or Shop Expenses on Purchases & Expenses."],
-    ["4. Executive Dashboard", "View all KPI totals, monthly trend lines, payment-mode donut, and category breakdown charts on the Dashboard tab."],
+    ["1. Add SKUs", "Edit Inventory & Stock with your products, unit cost, selling price, and reorder thresholds."],
+    ["2. Log Sales & Payment Mode", "Enter daily sales on Daily Sales choosing Cash, UPI, Card, or Bank Transfer."],
+    ["3. Log Restocks & Expenses", "Enter Stock Restock or Shop Expense rows on Purchases & Expenses."],
+    ["4. Executive Dashboard", "Inspect all 4 live charts, KPI cards, and SKU health on the Dashboard tab."],
   ]);
 
   await wb.xlsx.writeFile(path.join(OUTPUT_DIR, "pro-daily-sales-stock-tracker.xlsx"));
 }
 
 // ============================================================================
-// 3. PRO CUSTOMER CREDIT & AGING LEDGER (WITH COLLECTION HISTORY & HOW PAID)
+// 3. PRO CUSTOMER CREDIT & AGING LEDGER
 // ============================================================================
 async function buildProCustomerCreditWorkbook(): Promise<void> {
   const wb = new ExcelJS.Workbook();
@@ -885,7 +1200,6 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     ["CUST-04", "Kiran Wholesale Mart", "98004-99001", "Industrial Estate", 40000],
   ];
 
-  // [Invoice#, CustID, CreditDate, DueDate, CreditAmt, Notes]
   const sampleInvoices: Array<[string, string, Date, Date, number, string]> = [
     ["CR-201", "CUST-01", new Date("2026-09-10"), new Date("2026-09-25"), 18500, "Sep grocery stock lot"],
     ["CR-202", "CUST-02", new Date("2026-10-20"), new Date("2026-11-05"), 32000, "Pipe fittings & cement"],
@@ -893,7 +1207,6 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     ["CR-204", "CUST-04", new Date("2026-12-10"), new Date("2026-12-28"), 22000, "Bulk oil tins"],
   ];
 
-  // [Receipt#, Date, Invoice#, CustID, PaymentMode, AmountReceived, Ref, Notes]
   const sampleCollections: Array<[string, Date, string, string, string, number, string, string]> = [
     ["REC-01", new Date("2026-09-28"), "CR-201", "CUST-01", "UPI", 10000, "UPI-1029", "Part 1 collection"],
     ["REC-02", new Date("2026-11-01"), "CR-202", "CUST-02", "Bank Transfer", 12000, "NEFT-882", "Part payment"],
@@ -906,80 +1219,181 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   const totalCollected = sampleCollections.reduce((a, b) => a + b[5], 0);
   const totalOut = totalIssued - totalCollected;
 
+  // TAB 1: AR Executive Dashboard
   const dash = wb.addWorksheet("AR Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  dash.views = [{ showGridLines: false }];
-  styleTitleBanner(
+  paintDashboardCanvas(dash, 49);
+  styleDashBanner(
     dash,
-    "Customer Credit, Collections & Overdue Aging Executive Dashboard",
-    "Monitors credit issued, payment modes collected, aging buckets (1-30 / 31-60 / 60+ days), and credit limits.",
-    "H"
+    "Customer Credit, Collections & Overdue Aging Dashboard",
+    "Tracks credit issued, how customers paid, overdue aging buckets, and account credit limits.",
+    "FY 2026–27  ·  INR (₹)  ·  LIVE"
   );
 
-  dash.getRow(4).height = 20;
-  dash.getRow(5).height = 28;
-  dash.getRow(7).height = 20;
-  dash.getRow(8).height = 28;
+  styleDashKpiCard(
+    dash, 2, 4, "B", "D", COLORS.indigo,
+    "TOTAL CREDIT ISSUED",
+    "SUM('Credit Ledger'!F5:F500)", totalIssued, INR_FMT,
+    `=COUNTA('Credit Ledger'!A5:A500)&" credit invoices"`,
+    `${sampleInvoices.length} credit invoices`, COLORS.textMuted
+  );
+  styleDashKpiCard(
+    dash, 6, 8, "F", "H", COLORS.teal,
+    "TOTAL COLLECTED",
+    "SUM('Collection History'!F5:F500)", totalCollected, INR_FMT,
+    `=COUNT('Collection History'!F5:F500)&" receipts logged"`,
+    `${sampleCollections.length} receipts logged`, COLORS.green
+  );
+  styleDashKpiCard(
+    dash, 10, 12, "J", "L", COLORS.amber,
+    "OUTSTANDING RECEIVABLES",
+    "SUM('Credit Ledger'!H5:H500)", totalOut, INR_FMT,
+    `="Active dues across "&COUNTIF('Credit Ledger'!H5:H500,">0")&" bills"`,
+    "Active dues across 3 bills", COLORS.amberText
+  );
+  styleDashKpiCard(
+    dash, 14, 16, "N", "P", COLORS.green,
+    "COLLECTION RECOVERY RATE",
+    "IFERROR(F7/B7,0)", totalCollected / totalIssued, PCT_FMT,
+    `=IF(N7>=0.5,"Healthy collection pace","Follow-up recommended")`,
+    "Healthy collection pace", COLORS.green
+  );
 
-  styleKpiCard(dash, "A", "B", 4, 5, "TOTAL CREDIT ISSUED", "SUM('Credit Ledger'!F5:F500)", totalIssued, INR_FMT, COLORS.navyMid);
-  styleKpiCard(dash, "C", "D", 4, 5, "TOTAL COLLECTED", "SUM('Collection History'!F5:F500)", totalCollected, INR_FMT, COLORS.teal);
-  styleKpiCard(dash, "E", "F", 4, 5, "OUTSTANDING DUES", "SUM('Credit Ledger'!H5:H500)", totalOut, INR_FMT, COLORS.indigo);
-  styleKpiCard(dash, "G", "H", 4, 5, "COLLECTION RATE %", "IFERROR(C5/A5,0)", totalCollected / totalIssued, PCT_FMT, "FF16A34A");
+  styleChartCardFrame(dash, 2, 8, "B", "H", 10, 23, "Collected vs. Outstanding Receivables Share");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 10, 23, "How Customers Paid — Collection Mode Share");
+  styleChartCardFrame(dash, 2, 8, "B", "H", 25, 38, "Receivables Overdue Aging Analysis");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 25, 38, "Customer-Wise Credit vs. Collected vs. Balance Due");
 
-  // Receivables Collection Share (A8:B10) + Aging Buckets (A13:D17) + How Customers Paid (F8:H12)
-  dash.getCell("A7").value = "1. Collections vs. Outstanding Share";
-  dash.getCell("A7").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(8), 1, 2, COLORS.navyMid);
-  dash.getRow(8).getCell(1).value = "Status";
-  dash.getRow(8).getCell(2).value = "Amount";
-  dash.getRow(9).getCell(1).value = "Collected";
-  dash.getRow(9).getCell(2).value = { formula: "C5", result: totalCollected };
-  dash.getRow(10).getCell(1).value = "Outstanding Due";
-  dash.getRow(10).getCell(2).value = { formula: "E5", result: totalOut };
-  styleDataCell(dash.getRow(9).getCell(1), { bold: true });
-  styleDataCell(dash.getRow(9).getCell(2), { numFmt: INR_FMT, align: "right" });
-  styleDataCell(dash.getRow(10).getCell(1), { bold: true });
-  styleDataCell(dash.getRow(10).getCell(2), { numFmt: INR_FMT, align: "right" });
+  // Bottom Panels (Rows 40..46)
+  styleSummaryPanelHeader(dash, 2, 8, "B", "H", 40, "Customer Credit Limit & Status Monitor");
+  dash.getRow(41).height = 20;
+  dash.mergeCells("B41:D41");
+  dash.getRow(41).getCell(2).value = "Customer Name";
+  dash.getRow(41).getCell(5).value = "Limit";
+  dash.getRow(41).getCell(6).value = "Paid";
+  dash.getRow(41).getCell(7).value = "Balance";
+  dash.getRow(41).getCell(8).value = "Status";
+  for (let c = 2; c <= 8; c++) {
+    const cc = dash.getRow(41).getCell(c);
+    cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cc.border = BORDER_THIN;
+    cc.alignment = { vertical: "middle", horizontal: c <= 4 ? "left" : c === 8 ? "center" : "right" };
+  }
+  sampleCust.forEach((custRow, idx) => {
+    const r = 42 + idx;
+    const srcR = 5 + idx;
+    dash.getRow(r).height = 20;
+    const cred = sampleInvoices.filter((iv) => iv[1] === custRow[0]).reduce((a, b) => a + b[4], 0);
+    const paid = sampleCollections.filter((col) => col[3] === custRow[0]).reduce((a, b) => a + b[5], 0);
+    const bal = cred - paid;
+    const st = bal <= 0 ? "Settled" : "Due";
+    dash.mergeCells(`B${r}:D${r}`);
+    dash.getRow(r).getCell(2).value = { formula: `'Customer Directory'!B${srcR}`, result: custRow[1] };
+    dash.getRow(r).getCell(5).value = { formula: `'Customer Directory'!E${srcR}`, result: custRow[4] };
+    dash.getRow(r).getCell(6).value = { formula: `'Customer Directory'!G${srcR}`, result: paid };
+    dash.getRow(r).getCell(7).value = { formula: `'Customer Directory'!H${srcR}`, result: bal };
+    dash.getRow(r).getCell(8).value = { formula: `'Customer Directory'!J${srcR}`, result: st };
+    styleDataCell(dash.getRow(r).getCell(2), { bold: true });
+    styleDataCell(dash.getRow(r).getCell(3), {});
+    styleDataCell(dash.getRow(r).getCell(4), {});
+    styleDataCell(dash.getRow(r).getCell(5), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(dash.getRow(r).getCell(6), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(dash.getRow(r).getCell(7), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(8), {
+      align: "center",
+      bold: true,
+      bg: bal <= 0 ? COLORS.greenSoft : COLORS.amberSoft,
+      textColor: bal <= 0 ? COLORS.greenText : COLORS.amberText,
+    });
+  });
 
-  dash.getCell("A12").value = "2. Overdue Aging Bucket Breakdown";
-  dash.getCell("A12").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(13), 1, 4, COLORS.indigo);
-  ["Aging Bucket", "Open Bills", "Balance Due", "% Share"].forEach((h, i) => (dash.getRow(13).getCell(i + 1).value = h));
+  styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "Overdue Aging Bucket Breakdown");
+  dash.getRow(41).height = 20;
+  dash.mergeCells("J41:L41");
+  dash.mergeCells("N41:O41");
+  dash.getRow(41).getCell(10).value = "Aging Bucket";
+  dash.getRow(41).getCell(13).value = "Bills";
+  dash.getRow(41).getCell(14).value = "Balance Due";
+  dash.getRow(41).getCell(16).value = "% Share";
+  for (let c = 10; c <= 16; c++) {
+    const cc = dash.getRow(41).getCell(c);
+    cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cc.border = BORDER_THIN;
+    cc.alignment = { vertical: "middle", horizontal: c <= 12 ? "left" : "right" };
+  }
   ["Not Due", "1-30 Days", "31-60 Days", "60+ Days"].forEach((b, idx) => {
-    const rIdx = 14 + idx;
-    const row = dash.getRow(rIdx);
+    const r = 42 + idx;
+    const srcR = 11 + idx;
+    const est = b === "60+ Days" ? 8500 : b === "31-60 Days" ? 15000 : b === "Not Due" ? 17000 : 0;
+    dash.getRow(r).height = 20;
+    dash.mergeCells(`J${r}:L${r}`);
+    dash.mergeCells(`N${r}:O${r}`);
+    dash.getRow(r).getCell(10).value = { formula: `'AR Summary'!A${srcR}`, result: b };
+    dash.getRow(r).getCell(13).value = { formula: `'AR Summary'!B${srcR}`, result: est > 0 ? 1 : 0 };
+    dash.getRow(r).getCell(14).value = { formula: `'AR Summary'!C${srcR}`, result: est };
+    dash.getRow(r).getCell(16).value = { formula: `'AR Summary'!D${srcR}`, result: est / totalOut };
+    styleDataCell(dash.getRow(r).getCell(10), { bold: true });
+    styleDataCell(dash.getRow(r).getCell(11), {});
+    styleDataCell(dash.getRow(r).getCell(12), {});
+    styleDataCell(dash.getRow(r).getCell(13), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(dash.getRow(r).getCell(14), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(15), {});
+    styleDataCell(dash.getRow(r).getCell(16), { numFmt: PCT_FMT, align: "right", bg: b === "60+ Days" ? COLORS.redSoft : COLORS.slateSoft, textColor: b === "60+ Days" ? COLORS.redText : COLORS.textDark, bold: true });
+  });
+
+  // TAB 2: AR Summary (Clean Chart Data Sheet)
+  const arSum = wb.addWorksheet("AR Summary", { properties: { tabColor: { argb: COLORS.navyMid } } });
+  arSum.views = [{ state: "frozen", ySplit: 4 }];
+  styleTitleBanner(arSum, "Accounts Receivable & Aging Summary Engine", "Auto-calculates collected vs outstanding, customer payment modes, and aging buckets.", "H");
+
+  styleTableHeader(arSum.getRow(4), 1, 2, COLORS.navyMid);
+  arSum.getRow(4).getCell(1).value = "Receivables Status";
+  arSum.getRow(4).getCell(2).value = "Amount (₹)";
+  arSum.getRow(5).getCell(1).value = "Collected";
+  arSum.getRow(5).getCell(2).value = { formula: "SUM('Collection History'!F5:F500)", result: totalCollected };
+  arSum.getRow(6).getCell(1).value = "Outstanding Due";
+  arSum.getRow(6).getCell(2).value = { formula: "SUM('Credit Ledger'!H5:H500)", result: totalOut };
+  styleDataCell(arSum.getRow(5).getCell(1), { bold: true });
+  styleDataCell(arSum.getRow(5).getCell(2), { numFmt: INR_FMT, align: "right" });
+  styleDataCell(arSum.getRow(6).getCell(1), { bold: true });
+  styleDataCell(arSum.getRow(6).getCell(2), { numFmt: INR_FMT, align: "right" });
+
+  styleTableHeader(arSum.getRow(10), 1, 4, COLORS.indigo);
+  ["Aging Bucket", "Open Bills", "Balance Due", "% Share"].forEach((h, i) => (arSum.getRow(10).getCell(i + 1).value = h));
+  ["Not Due", "1-30 Days", "31-60 Days", "60+ Days"].forEach((b, idx) => {
+    const rIdx = 11 + idx;
+    const row = arSum.getRow(rIdx);
     const est = b === "60+ Days" ? 8500 : b === "31-60 Days" ? 15000 : b === "Not Due" ? 17000 : 0;
     row.getCell(1).value = b;
     row.getCell(2).value = { formula: `COUNTIF('Credit Ledger'!$J$5:$J$500,A${rIdx})`, result: est > 0 ? 1 : 0 };
     row.getCell(3).value = { formula: `SUMIFS('Credit Ledger'!$H$5:$H$500,'Credit Ledger'!$J$5:$J$500,A${rIdx})`, result: est };
-    row.getCell(4).value = { formula: `IFERROR(C${rIdx}/$E$5,0)`, result: est / totalOut };
+    row.getCell(4).value = { formula: `IFERROR(C${rIdx}/SUM($C$11:$C$14),0)`, result: est / totalOut };
     styleDataCell(row.getCell(1), { bold: true });
     styleDataCell(row.getCell(2), { numFmt: INT_FMT, align: "center" });
     styleDataCell(row.getCell(3), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(4), { numFmt: PCT_FMT, align: "right" });
   });
 
-  dash.getCell("F7").value = "3. How Customers Paid (Collection Mode)";
-  dash.getCell("F7").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(8), 6, 8, COLORS.teal);
-  ["Payment Mode", "Total Collected", "% Share"].forEach((h, i) => (dash.getRow(8).getCell(6 + i).value = h));
+  styleTableHeader(arSum.getRow(4), 6, 8, COLORS.teal);
+  ["Payment Mode", "Total Collected", "% Share"].forEach((h, i) => (arSum.getRow(4).getCell(6 + i).value = h));
   ["UPI", "Bank Transfer", "Cash", "Cheque"].forEach((mode, idx) => {
-    const rIdx = 9 + idx;
-    const row = dash.getRow(rIdx);
+    const rIdx = 5 + idx;
+    const row = arSum.getRow(rIdx);
     const val = sampleCollections.filter((c) => c[4] === mode).reduce((a, b) => a + b[5], 0);
     row.getCell(6).value = mode;
     row.getCell(7).value = { formula: `SUMIFS('Collection History'!$F$5:$F$500,'Collection History'!$E$5:$E$500,F${rIdx})`, result: val };
-    row.getCell(8).value = { formula: `IFERROR(G${rIdx}/SUM($G$9:$G$12),0)`, result: val / totalCollected };
+    row.getCell(8).value = { formula: `IFERROR(G${rIdx}/SUM($G$5:$G$8),0)`, result: val / totalCollected };
     styleDataCell(row.getCell(6), { bold: true });
     styleDataCell(row.getCell(7), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(8), { numFmt: PCT_FMT, align: "right" });
   });
+  [20, 14, 15, 13, 4, 18, 16, 13].forEach((w, i) => (arSum.getColumn(i + 1).width = w));
 
-  [18, 13, 15, 13, 4, 18, 16, 13].forEach((w, i) => (dash.getColumn(i + 1).width = w));
-
-  // Customer Directory
+  // TAB 3: Customer Directory
   const cust = wb.addWorksheet("Customer Directory");
   cust.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(cust, "Customer Directory & Credit Limits", "Balances & Overdue warnings calculate from Credit Ledger & Collection History.", "K");
+  styleTitleBanner(cust, "Customer Directory & Credit Limits", "Balances & overdue flags calculate live from Credit Ledger & Collection History.", "K");
   styleTableHeader(cust.getRow(4), 1, 11, COLORS.navyMid);
   ["Customer ID", "Customer Name", "Phone", "City", "Credit Limit", "Total Credit", "Total Paid", "Outstanding", "Overdue Bal", "Status", "Limit Check"].forEach(
     (h, i) => (cust.getRow(4).getCell(i + 1).value = h)
@@ -1018,10 +1432,10 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   }
   [13, 24, 15, 17, 14, 14, 14, 14, 14, 14, 14].forEach((w, i) => (cust.getColumn(i + 1).width = w));
 
-  // Credit Ledger (auto-pulls Amount Paid from Collection History!)
+  // TAB 4: Credit Ledger
   const ledger = wb.addWorksheet("Credit Ledger");
   ledger.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(ledger, "Invoice Credit Ledger", "Log credit bills here. 'Amount Paid' updates automatically when receipts are logged in Collection History.", "K");
+  styleTitleBanner(ledger, "Invoice Credit Ledger", "Log credit bills here. Amount Paid updates automatically from Collection History.", "K");
   styleTableHeader(ledger.getRow(4), 1, 11, COLORS.indigo);
   ["Invoice #", "Customer ID", "Customer Name", "Credit Date", "Due Date", "Credit Amount", "Amount Paid (Auto)", "Balance Due", "Days Overdue", "Aging Bucket", "Notes"].forEach(
     (h, i) => (ledger.getRow(4).getCell(i + 1).value = h)
@@ -1061,10 +1475,10 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   }
   [12, 14, 24, 13, 13, 15, 16, 15, 13, 14, 26].forEach((w, i) => (ledger.getColumn(i + 1).width = w));
 
-  // Collection History Tab
+  // TAB 5: Collection History
   const coll = wb.addWorksheet("Collection History");
   coll.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(coll, "Customer Payments & Collection Mode Log", "Log partial or full receipts here (select Invoice #, Customer ID, and Payment Mode).", "H");
+  styleTitleBanner(coll, "Customer Payments & Collection Mode Log", "Record partial or full customer receipts and select Payment Mode.", "H");
   styleTableHeader(coll.getRow(4), 1, 8, COLORS.teal);
   ["Receipt #", "Date", "Invoice #", "Customer ID", "Payment Mode (How Paid)", "Amount Received", "UTR / Cheque Ref", "Notes"].forEach(
     (h, i) => (coll.getRow(4).getCell(i + 1).value = h)
@@ -1099,9 +1513,9 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   [12, 14, 13, 14, 24, 16, 16, 26].forEach((w, i) => (coll.getColumn(i + 1).width = w));
 
   addInstructionsSheet(wb, "Pro Customer Credit & Aging Ledger", [
-    ["1. Add Customers", "Enter customer names, phones, and credit limits on Customer Directory."],
-    ["2. Issue Credit Bills", "Log invoice amount and due date on Credit Ledger."],
-    ["3. Log Collections & How Paid", "Record every partial or full collection on Collection History with Payment Mode (UPI, Cash, Bank Transfer, Cheque)—Customer balances and Aging Dashboard update automatically."],
+    ["1. Add Customers", "Enter customers and credit limits on Customer Directory."],
+    ["2. Issue Credit Bills", "Log invoices and due dates on Credit Ledger."],
+    ["3. Log Collections & How Paid", "Record receipts on Collection History selecting UPI, Bank Transfer, Cash, or Cheque."],
   ]);
 
   await wb.xlsx.writeFile(path.join(OUTPUT_DIR, "pro-customer-credit-aging-ledger.xlsx"));
@@ -1147,27 +1561,140 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   const totalSpend = totalBase + totalGst;
   const budgetTotal = cats.reduce((a, b) => a + b[1], 0);
 
+  // TAB 1: Executive Visual Dashboard
   const dash = wb.addWorksheet("Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  dash.views = [{ showGridLines: false }];
-  styleTitleBanner(dash, "Business Expense, Budget Control & Input GST Executive Dashboard", "Tracks spend by category, payment account, budget variance, and claimable GST input tax.", "K");
+  paintDashboardCanvas(dash, 49);
+  styleDashBanner(
+    dash,
+    "Business Expense, Budget Control & Input GST Dashboard",
+    "Category budget variance, spend by payment account, monthly GST trend, and tax readiness.",
+    "FY 2026–27  ·  INR (₹)  ·  GST READY"
+  );
 
-  dash.getRow(4).height = 20;
-  dash.getRow(5).height = 28;
-  styleKpiCard(dash, "A", "B", 4, 5, "TOTAL SPEND (INCL. TAX)", "SUM('Expense Log'!I5:I500)", totalSpend, INR_FMT, COLORS.navyMid);
-  styleKpiCard(dash, "C", "D", 4, 5, "BASE TAXABLE SPEND", "SUM('Expense Log'!F5:F500)", totalBase, INR_FMT, COLORS.indigo);
-  styleKpiCard(dash, "E", "F", 4, 5, "INPUT GST CLAIMABLE", "SUM('Expense Log'!H5:H500)", totalGst, INR_FMT, COLORS.teal);
-  styleKpiCard(dash, "G", "H", 4, 5, "MONTHLY BUDGET CAP", "SUM(B9:B17)", budgetTotal, INR_FMT, "FFD97706");
-  styleKpiCard(dash, "I", "K", 4, 5, "TOTAL ENTRIES LOGGED", "COUNTA('Expense Log'!B5:B500)", sampleExp.length, INT_FMT, "FF16A34A");
+  styleDashKpiCard(
+    dash, 2, 4, "B", "D", COLORS.indigo,
+    "TOTAL SPEND (INCL. TAX)",
+    "SUM('Expense Log'!I5:I500)", totalSpend, INR_FMT,
+    `=COUNTA('Expense Log'!B5:B500)&" vendor bills logged"`,
+    `${sampleExp.length} vendor bills logged`, COLORS.textMuted
+  );
+  styleDashKpiCard(
+    dash, 6, 8, "F", "H", COLORS.navyMid,
+    "BASE TAXABLE SPEND",
+    "SUM('Expense Log'!F5:F500)", totalBase, INR_FMT,
+    `="Excl. GST taxes"`,
+    "Excl. GST taxes", COLORS.textMuted
+  );
+  styleDashKpiCard(
+    dash, 10, 12, "J", "L", COLORS.teal,
+    "CLAIMABLE INPUT GST",
+    `SUMIFS('Expense Log'!H5:H500,'Expense Log'!J5:J500,"Yes")`, totalGst, INR_FMT,
+    `="Tax credit eligible"`,
+    "Tax credit eligible", COLORS.green
+  );
+  styleDashKpiCard(
+    dash, 14, 16, "N", "P", COLORS.amber,
+    "MONTHLY BUDGET CAP",
+    "SUM('Budget & GST Summary'!B5:B13)", budgetTotal, INR_FMT,
+    `="Actual vs Budget: "&TEXT(IFERROR(B7/N7,0),"0.0%")`,
+    `Used: ${((totalSpend / budgetTotal) * 100).toFixed(1)}% of cap`, COLORS.amberText
+  );
 
-  dash.getCell("A7").value = "1. Category Budget vs. Actual Spend";
-  dash.getCell("A7").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(8), 1, 6, COLORS.navyMid);
+  styleChartCardFrame(dash, 2, 8, "B", "H", 10, 23, "Monthly Budget vs. Actual Spend by Category");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 10, 23, "Expense Breakdown Share by Category");
+  styleChartCardFrame(dash, 2, 8, "B", "H", 25, 38, "How We Paid — Outflow by Payment Account");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 25, 38, "Monthly Spend & Input GST Trend (Oct–Dec 2026)");
+
+  // Bottom Executive Panels (Rows 40..47)
+  styleSummaryPanelHeader(dash, 2, 8, "B", "H", 40, "Top Expense Categories & Budget Status");
+  dash.getRow(41).height = 20;
+  dash.mergeCells("B41:D41");
+  dash.getRow(41).getCell(2).value = "Category";
+  dash.getRow(41).getCell(5).value = "Budget";
+  dash.getRow(41).getCell(6).value = "Actual";
+  dash.getRow(41).getCell(7).value = "% Used";
+  dash.getRow(41).getCell(8).value = "Status";
+  for (let c = 2; c <= 8; c++) {
+    const cc = dash.getRow(41).getCell(c);
+    cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cc.border = BORDER_THIN;
+    cc.alignment = { vertical: "middle", horizontal: c <= 4 ? "left" : c === 8 ? "center" : "right" };
+  }
+  cats.slice(0, 6).forEach(([catName, bCap], idx) => {
+    const r = 42 + idx;
+    const srcR = 5 + idx;
+    const act = sampleExp.filter((e) => e[3] === catName).reduce((a, b) => a + b[5] * (1 + b[6]), 0);
+    const st = act > bCap ? "Over Budget" : act > 0.85 * bCap ? "Near Limit" : "On Track";
+    dash.getRow(r).height = 20;
+    dash.mergeCells(`B${r}:D${r}`);
+    dash.getRow(r).getCell(2).value = { formula: `'Budget & GST Summary'!A${srcR}`, result: catName };
+    dash.getRow(r).getCell(5).value = { formula: `'Budget & GST Summary'!B${srcR}`, result: bCap };
+    dash.getRow(r).getCell(6).value = { formula: `'Budget & GST Summary'!C${srcR}`, result: act };
+    dash.getRow(r).getCell(7).value = { formula: `'Budget & GST Summary'!E${srcR}`, result: act / bCap };
+    dash.getRow(r).getCell(8).value = { formula: `'Budget & GST Summary'!F${srcR}`, result: st };
+    styleDataCell(dash.getRow(r).getCell(2), { bold: true });
+    styleDataCell(dash.getRow(r).getCell(3), {});
+    styleDataCell(dash.getRow(r).getCell(4), {});
+    styleDataCell(dash.getRow(r).getCell(5), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(dash.getRow(r).getCell(6), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(7), { numFmt: PCT_FMT, align: "right" });
+    styleDataCell(dash.getRow(r).getCell(8), {
+      align: "center",
+      bold: true,
+      bg: st === "Over Budget" ? COLORS.redSoft : st === "Near Limit" ? COLORS.amberSoft : COLORS.greenSoft,
+      textColor: st === "Over Budget" ? COLORS.redText : st === "Near Limit" ? COLORS.amberText : COLORS.greenText,
+    });
+  });
+
+  styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "Spend by Payment Account (How Paid)");
+  dash.getRow(41).height = 20;
+  dash.mergeCells("J41:L41");
+  dash.mergeCells("N41:O41");
+  dash.getRow(41).getCell(10).value = "Payment Account";
+  dash.getRow(41).getCell(13).value = "Bills";
+  dash.getRow(41).getCell(14).value = "Total Outflow";
+  dash.getRow(41).getCell(16).value = "% Share";
+  for (let c = 10; c <= 16; c++) {
+    const cc = dash.getRow(41).getCell(c);
+    cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cc.border = BORDER_THIN;
+    cc.alignment = { vertical: "middle", horizontal: c <= 12 ? "left" : "right" };
+  }
+  ["Business Bank", "UPI Wallet", "Cash Till", "Business Card"].forEach((acc, idx) => {
+    const r = 42 + idx;
+    const srcR = 5 + idx;
+    const items = sampleExp.filter((e) => e[4] === acc);
+    const sum = items.reduce((a, b) => a + b[5] * (1 + b[6]), 0);
+    dash.getRow(r).height = 20;
+    dash.mergeCells(`J${r}:L${r}`);
+    dash.mergeCells(`N${r}:O${r}`);
+    dash.getRow(r).getCell(10).value = { formula: `'Budget & GST Summary'!H${srcR}`, result: acc };
+    dash.getRow(r).getCell(13).value = { formula: `'Budget & GST Summary'!I${srcR}`, result: items.length };
+    dash.getRow(r).getCell(14).value = { formula: `'Budget & GST Summary'!J${srcR}`, result: sum };
+    dash.getRow(r).getCell(16).value = { formula: `IFERROR(N${r}/SUM('Budget & GST Summary'!$J$5:$J$8),0)`, result: sum / totalSpend };
+    styleDataCell(dash.getRow(r).getCell(10), { bold: true });
+    styleDataCell(dash.getRow(r).getCell(11), {});
+    styleDataCell(dash.getRow(r).getCell(12), {});
+    styleDataCell(dash.getRow(r).getCell(13), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(dash.getRow(r).getCell(14), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(15), {});
+    styleDataCell(dash.getRow(r).getCell(16), { numFmt: PCT_FMT, align: "right", bg: COLORS.indigoSoft, textColor: COLORS.indigo, bold: true });
+  });
+
+  // TAB 2: Budget & GST Summary (Clean Chart Data Engine)
+  const bgSum = wb.addWorksheet("Budget & GST Summary", { properties: { tabColor: { argb: COLORS.navyMid } } });
+  bgSum.views = [{ state: "frozen", ySplit: 4 }];
+  styleTitleBanner(bgSum, "Category Budgets, Payment Accounts & Monthly GST Summary", "Edit Monthly Budget column B (light-blue). Charts on Dashboard read directly from this sheet.", "K");
+
+  styleTableHeader(bgSum.getRow(4), 1, 6, COLORS.navyMid);
   ["Expense Category", "Monthly Budget", "Actual Spend", "Variance", "% Used", "Status"].forEach(
-    (h, i) => (dash.getRow(8).getCell(i + 1).value = h)
+    (h, i) => (bgSum.getRow(4).getCell(i + 1).value = h)
   );
   cats.forEach(([name, budget], idx) => {
-    const rIdx = 9 + idx;
-    const row = dash.getRow(rIdx);
+    const rIdx = 5 + idx;
+    const row = bgSum.getRow(rIdx);
     row.height = 21;
     const act = sampleExp.filter((e) => e[3] === name).reduce((a, b) => a + b[5] * (1 + b[6]), 0);
     row.getCell(1).value = name;
@@ -1184,13 +1711,11 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     styleDataCell(row.getCell(6), { align: "center", bold: true });
   });
 
-  dash.getCell("H7").value = "2. Spend by Payment Account";
-  dash.getCell("H7").font = { name: "Calibri", size: 11, bold: true, color: { argb: COLORS.navy } };
-  styleTableHeader(dash.getRow(8), 8, 10, COLORS.indigo);
-  ["Payment Account", "Entries", "Total Outflow"].forEach((h, i) => (dash.getRow(8).getCell(8 + i).value = h));
+  styleTableHeader(bgSum.getRow(4), 8, 10, COLORS.indigo);
+  ["Payment Account", "Entries", "Total Outflow"].forEach((h, i) => (bgSum.getRow(4).getCell(8 + i).value = h));
   ["Business Bank", "UPI Wallet", "Cash Till", "Business Card"].forEach((acc, idx) => {
-    const rIdx = 9 + idx;
-    const row = dash.getRow(rIdx);
+    const rIdx = 5 + idx;
+    const row = bgSum.getRow(rIdx);
     const items = sampleExp.filter((e) => e[4] === acc);
     const sum = items.reduce((a, b) => a + b[5] * (1 + b[6]), 0);
     row.getCell(8).value = acc;
@@ -1201,9 +1726,29 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right", bold: true });
   });
 
-  [24, 16, 15, 14, 11, 14, 4, 18, 11, 15, 12].forEach((w, i) => (dash.getColumn(i + 1).width = w));
+  // Monthly Trend Oct-Dec 2026 (G12:J15)
+  styleTableHeader(bgSum.getRow(12), 7, 10, COLORS.teal);
+  ["Month Start", "Month", "Total Spend", "Input GST"].forEach((h, i) => (bgSum.getRow(12).getCell(7 + i).value = h));
+  for (let m = 0; m < 3; m++) {
+    const rIdx = 13 + m;
+    const row = bgSum.getRow(rIdx);
+    row.height = 21;
+    const dt = new Date(Date.UTC(2026, 9 + m, 1));
+    const mItems = sampleExp.filter((e) => e[0].getUTCMonth() === 9 + m);
+    const sp = mItems.reduce((a, b) => a + b[5] * (1 + b[6]), 0);
+    const gst = mItems.reduce((a, b) => a + b[5] * b[6], 0);
+    row.getCell(7).value = dt;
+    row.getCell(8).value = { formula: `TEXT(G${rIdx},"mmm yyyy")`, result: dt.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) };
+    row.getCell(9).value = { formula: `SUMIFS('Expense Log'!$I$5:$I$500,'Expense Log'!$A$5:$A$500,">="&G${rIdx},'Expense Log'!$A$5:$A$500,"<="&EOMONTH(G${rIdx},0))`, result: sp };
+    row.getCell(10).value = { formula: `SUMIFS('Expense Log'!$H$5:$H$500,'Expense Log'!$A$5:$A$500,">="&G${rIdx},'Expense Log'!$A$5:$A$500,"<="&EOMONTH(G${rIdx},0))`, result: gst };
+    styleDataCell(row.getCell(7), { numFmt: DATE_FMT, align: "center" });
+    styleDataCell(row.getCell(8), { bold: true, align: "center" });
+    styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right" });
+  }
+  [24, 16, 15, 14, 11, 14, 13, 18, 13, 15, 12].forEach((w, i) => (bgSum.getColumn(i + 1).width = w));
 
-  // Expense Log
+  // TAB 3: Expense Log
   const log = wb.addWorksheet("Expense Log");
   log.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(log, "Daily Business Expense & Input GST Log", "Pick Category & Account from dropdowns, enter Base Amount and GST Rate %.", "K");
@@ -1229,7 +1774,7 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     }
     row.getCell(8).value = { formula: `IF(F${rIdx}="",0,F${rIdx}*G${rIdx})`, result: s ? s[5] * s[6] : 0 };
     row.getCell(9).value = { formula: `IF(F${rIdx}="",0,F${rIdx}+H${rIdx})`, result: s ? s[5] * (1 + s[6]) : 0 };
-    row.getCell(4).dataValidation = { type: "list", allowBlank: true, formulae: ["=Dashboard!$A$9:$A$17"] };
+    row.getCell(4).dataValidation = { type: "list", allowBlank: true, formulae: ["='Budget & GST Summary'!$A$5:$A$13"] };
     row.getCell(5).dataValidation = { type: "list", allowBlank: true, formulae: ['"Business Bank,UPI Wallet,Cash Till,Business Card"'] };
     row.getCell(10).dataValidation = { type: "list", allowBlank: true, formulae: ['"Yes,No"'] };
     styleDataCell(row.getCell(1), { isInput: true, numFmt: DATE_FMT, align: "center" });
@@ -1247,9 +1792,9 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   [14, 22, 26, 22, 19, 14, 12, 13, 15, 13, 14].forEach((w, i) => (log.getColumn(i + 1).width = w));
 
   addInstructionsSheet(wb, "Pro Business Expense & GST Tracker", [
-    ["1. Customize Budgets", "Edit category names & monthly budgets in Dashboard A9:B17."],
-    ["2. Log Expenses & How Paid", "Add bills in Expense Log, choosing Payment Account (Business Bank, UPI Wallet, Cash Till, Card) and GST %."],
-    ["3. Share with Accountant", "Dashboard separates base taxable expenses and input GST claimable totals automatically."],
+    ["1. Set Category Budgets", "Adjust Monthly Budget targets on the Budget & GST Summary tab."],
+    ["2. Log Bills & How Paid", "Add daily vendor bills in Expense Log choosing Account (Bank, UPI, Cash, Card) and GST %."],
+    ["3. Review Dashboard", "All 4 charts and KPI cards on Dashboard update live for accountant review."],
   ]);
 
   await wb.xlsx.writeFile(path.join(OUTPUT_DIR, "pro-business-expense-gst-tracker.xlsx"));
@@ -1261,7 +1806,7 @@ async function main() {
   await buildProSalesInventoryWorkbook();
   await buildProCustomerCreditWorkbook();
   await buildProExpenseGstWorkbook();
-  console.log("Built base Pro workbooks in", OUTPUT_DIR);
+  console.log("Built Executive BI Pro workbooks in", OUTPUT_DIR);
 }
 
 main().catch((err) => {

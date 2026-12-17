@@ -19,6 +19,10 @@ import { trackConversionEvent } from "../../utils/analytics";
 import { downloadCsvFile } from "../../utils/csvExport";
 import type { ProProductId } from "../../config/storeConfig";
 import { DemoUnlockBar } from "./DemoUnlockBar";
+import {
+  DonutBreakdownCard,
+  HorizontalBreakdownCard,
+} from "../charts/DashboardCharts";
 
 interface InventoryTrackerDemoProps {
   onUnlockPro?: (productId: ProProductId, contextSummary: string) => void;
@@ -98,6 +102,28 @@ export const InventoryTrackerDemo: React.FC<InventoryTrackerDemoProps> = ({
     () => calculateInventoryDashboard(state.products, state.movements),
     [state.products, state.movements]
   );
+
+  const stockChartData = useMemo(() => {
+    const inStock = dashboard.productRows.filter((r) => r.stockStatus === "In Stock").length;
+    const lowStock = dashboard.productRows.filter((r) => r.stockStatus === "Low Stock").length;
+    const outStock = dashboard.productRows.filter((r) => r.stockStatus === "Out of Stock").length;
+
+    const catMap = new Map<string, number>();
+    for (const r of dashboard.productRows) {
+      catMap.set(r.product.category, (catMap.get(r.product.category) ?? 0) + r.costValue);
+    }
+    const palette = ["#635BFF", "#14B8A6", "#0F172A", "#F59E0B", "#EC4899"];
+    const categorySegments = Array.from(catMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([cat, val], idx) => ({
+        label: cat,
+        value: val,
+        color: palette[idx % palette.length],
+        formattedValue: formatINR(val),
+      }));
+
+    return { inStock, lowStock, outStock, categorySegments };
+  }, [dashboard.productRows]);
 
   const categories = useMemo(() => {
     const set = new Set(state.products.map((p) => p.category));
@@ -337,6 +363,41 @@ export const InventoryTrackerDemo: React.FC<InventoryTrackerDemoProps> = ({
             {formatINR(dashboard.estimatedSellingValue)}
           </p>
         </div>
+      </div>
+
+      {/* Executive Stock Health & Category Value Graphics */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <DonutBreakdownCard
+          title="SKU Stock Health Overview"
+          subtitle="Live split across In Stock, Low Stock & Out of Stock items"
+          centerTop={String(dashboard.totalProducts)}
+          centerBottom="Active SKUs"
+          segments={[
+            {
+              label: "In Stock",
+              value: stockChartData.inStock,
+              color: "#16A34A",
+              formattedValue: `${stockChartData.inStock} SKUs`,
+            },
+            {
+              label: "Low Stock",
+              value: stockChartData.lowStock,
+              color: "#F59E0B",
+              formattedValue: `${stockChartData.lowStock} SKUs`,
+            },
+            {
+              label: "Out of Stock",
+              value: stockChartData.outStock,
+              color: "#EF4444",
+              formattedValue: `${stockChartData.outStock} SKUs`,
+            },
+          ]}
+        />
+        <HorizontalBreakdownCard
+          title="Inventory Valuation by Category"
+          subtitle="Capital tied up per product category (at cost price)"
+          items={stockChartData.categorySegments}
+        />
       </div>
 
       {/* Action Forms: Add/Edit Product + Stock Movement */}
