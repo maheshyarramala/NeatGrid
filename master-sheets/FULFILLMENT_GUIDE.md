@@ -6,12 +6,12 @@ All 4 ready-to-sell **Pro Master Spreadsheets** are stored in this `master-sheet
 
 ## What Is Included
 
-| Pro Product on Website | Master File in `master-sheets/` | Included Tabs |
+| Pro Product on Website | Master File in `master-sheets/` | Included Tabs & Charts |
 | :--- | :--- | :--- |
-| **Pro Daily Sales & Stock Control Sheet** (`₹599` / `$11`) | `pro-daily-sales-stock-tracker.xlsx` | `Dashboard`, `Settings`, `Inventory & Stock`, `Daily Sales`, `Purchases & Expenses`, `Instructions` |
-| **Pro Customer Credit & Aging Ledger** (`₹499` / `$9`) | `pro-customer-credit-aging-ledger.xlsx` | `AR Dashboard`, `Customer Directory`, `Credit Ledger`, `Customer Statement`, `Instructions` |
-| **Pro Multi-Loan & Prepayment Planner** (`₹499` / `$9`) | `pro-multi-loan-emi-planner.xlsx` | `Multi-Loan Dashboard`, `Loan 1 Schedule`, `Loan 2 Schedule`, `Payment History`, `Instructions` |
-| **Pro Business Expense & Tax Category Tracker** (`₹699` / `$13`) | `pro-business-expense-gst-tracker.xlsx` | `Dashboard`, `Expense Log`, `Instructions` |
+| **Pro Daily Sales & Stock Control Sheet** (`₹599` / `$11`) | `pro-daily-sales-stock-tracker.xlsx` | `Dashboard` (4 charts), `Inventory & Stock`, `Daily Sales`, `Purchases & Expenses`, `Instructions` |
+| **Pro Customer Credit & Aging Ledger** (`₹499` / `$9`) | `pro-customer-credit-aging-ledger.xlsx` | `AR Dashboard` (3 charts), `Customer Directory`, `Credit Ledger`, `Collection History` ("How Paid"), `Instructions` |
+| **Pro Multi-Loan & Prepayment Planner** (`₹499` / `$9`) | `pro-multi-loan-emi-planner.xlsx` | `Executive Dashboard` (4 charts + How-Paid summary), `Payment History`, `Monthly EMI Tracker`, `Loan 1 Schedule`, `Loan 2 Schedule`, `Instructions` |
+| **Pro Business Expense & Tax Category Tracker** (`₹699` / `$13`) | `pro-business-expense-gst-tracker.xlsx` | `Dashboard` (3 charts), `Expense Log`, `Instructions` |
 | **All-in-One Small Business Pro Bundle** (`₹999` / `$19`) | Send all **4** files above together | Complete 4-workbook suite |
 
 *(Light-blue cells across every sheet indicate editable user/customer inputs; white/gray cells contain automatic formulas.)*

@@ -21,6 +21,10 @@ import { trackConversionEvent } from "../../utils/analytics";
 import { downloadCsvFile } from "../../utils/csvExport";
 import type { ProProductId } from "../../config/storeConfig";
 import { DemoUnlockBar } from "./DemoUnlockBar";
+import {
+  DonutBreakdownCard,
+  HorizontalBreakdownCard,
+} from "../charts/DashboardCharts";
 
 interface CustomerCreditDemoProps {
   onUnlockPro?: (productId: ProProductId, contextSummary: string) => void;
@@ -410,6 +414,72 @@ export const CustomerCreditDemo: React.FC<CustomerCreditDemoProps> = ({
             {formatINR(dashboard.totalOverdueBalance)}
           </p>
         </div>
+      </div>
+
+      {/* Executive AR Visual Graphics */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <DonutBreakdownCard
+          title="Receivables Health: Collected vs. Overdue"
+          subtitle="Live split across total issued customer credit"
+          centerTop={
+            dashboard.totalCreditIssued > 0
+              ? `${Math.round(
+                  (dashboard.totalCollected / dashboard.totalCreditIssued) * 100
+                )}%`
+              : "0%"
+          }
+          centerBottom="Collected"
+          segments={[
+            {
+              label: "Collected",
+              value: dashboard.totalCollected,
+              color: "#14B8A6",
+              formattedValue: formatINR(dashboard.totalCollected),
+            },
+            {
+              label: "Current Dues (Not Overdue)",
+              value: Math.max(
+                0,
+                dashboard.totalOutstandingBalance - dashboard.totalOverdueBalance
+              ),
+              color: "#635BFF",
+              formattedValue: formatINR(
+                Math.max(
+                  0,
+                  dashboard.totalOutstandingBalance -
+                    dashboard.totalOverdueBalance
+                )
+              ),
+            },
+            {
+              label: "Overdue Balance",
+              value: dashboard.totalOverdueBalance,
+              color: "#DC2626",
+              formattedValue: formatINR(dashboard.totalOverdueBalance),
+            },
+          ]}
+        />
+
+        <HorizontalBreakdownCard
+          title="How Customers Paid — Collections by Mode"
+          subtitle="Breakdown of partial and full dues collected"
+          items={(["UPI", "Cash", "Other"] as const).map((mode, idx) => {
+            const sum = state.ledger
+              .filter(
+                (entry) =>
+                  entry.kind === "payment" &&
+                  (entry.paymentMethod ?? "UPI") === mode
+              )
+              .reduce((acc, entry) => acc + entry.amount, 0);
+            const colors = ["#14B8A6", "#0F172A", "#635BFF"];
+            return {
+              label: mode === "Other" ? "Bank / Other" : mode,
+              value: sum,
+              color: colors[idx],
+              formattedValue: formatINR(sum),
+            };
+          })}
+        />
       </div>
 
       {/* Action Forms: Customer Add/Edit + Record Credit/Payment */}

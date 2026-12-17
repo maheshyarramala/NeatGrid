@@ -13,6 +13,7 @@ import { trackConversionEvent } from "../../utils/analytics";
 import { downloadCsvFile } from "../../utils/csvExport";
 import type { ProProductId } from "../../config/storeConfig";
 import { DemoUnlockBar } from "./DemoUnlockBar";
+import { DonutBreakdownCard } from "../charts/DashboardCharts";
 
 interface SalesDashboardDemoProps {
   onUnlockPro?: (productId: ProProductId, contextSummary: string) => void;
@@ -457,6 +458,57 @@ export const SalesDashboardDemo: React.FC<SalesDashboardDemoProps> = ({
             </div>
           )}
         </div>
+      </div>
+
+      {/* Executive Visual Breakdown: Income vs Expense & Payment Modes */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <DonutBreakdownCard
+          title="Revenue vs. Operating Expenses"
+          subtitle="Net profit margin across filtered counter entries"
+          centerTop={formatINR(summary.estimatedProfit)}
+          centerBottom="Est. Profit"
+          segments={[
+            {
+              label: "Total Sales Revenue",
+              value: summary.totalSales,
+              color: "#635BFF",
+              formattedValue: formatINR(summary.totalSales),
+            },
+            {
+              label: "Shop Expenses",
+              value: summary.totalExpenses,
+              color: "#F59E0B",
+              formattedValue: formatINR(summary.totalExpenses),
+            },
+          ]}
+        />
+
+        <DonutBreakdownCard
+          title="Sales Payment Mode Share"
+          subtitle="How customers paid (UPI vs Cash vs Other)"
+          centerTop={formatINR(summary.totalSales)}
+          centerBottom="Gross Sales"
+          segments={[
+            {
+              label: "UPI Collections",
+              value: summary.upiSales,
+              color: "#14B8A6",
+              formattedValue: formatINR(summary.upiSales),
+            },
+            {
+              label: "Cash Counter",
+              value: summary.cashSales,
+              color: "#0F172A",
+              formattedValue: formatINR(summary.cashSales),
+            },
+            {
+              label: "Other / Card",
+              value: summary.otherSales,
+              color: "#635BFF",
+              formattedValue: formatINR(summary.otherSales),
+            },
+          ]}
+        />
       </div>
 
       {/* Filters & Recent Transactions Table */}
