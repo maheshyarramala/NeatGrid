@@ -1,0 +1,1247 @@
+# MASTER BUILD PROMPT: PRODUCTIZED DIGITAL TOOLS & MINI-APP SERVICE WEBSITE
+
+Act as a senior UI/UX designer, conversion rate optimization specialist, and senior React frontend engineer.
+
+Your task is to design and build a complete, production-ready, responsive, single-page website for a productized digital service business.
+
+The website must look like a premium SaaS product landing page, communicate trust, demonstrate actual functionality, and convert visitors into paying customers.
+
+Do not create a generic freelancer portfolio or an ordinary agency website.
+
+The experience should communicate:
+
+"Powerful business tools without expensive software or complicated spreadsheets."
+
+---
+
+# 1. PROJECT OBJECTIVE
+
+Build a single-page marketing website for a business that creates:
+
+- Custom Google Sheets systems.
+- Notion dashboards and templates.
+- Loan and EMI trackers.
+- Business cash-flow trackers.
+- Expense and profit dashboards.
+- Lightweight web applications.
+- Shop management tools.
+- Personal productivity systems.
+- Small-business automation templates.
+- Lightweight Android tracking applications.
+
+Target customers:
+
+- Small business owners.
+- Shop owners.
+- Freelancers.
+- Independent consultants.
+- Content creators.
+- Small agencies.
+- Individuals managing loans and personal finances.
+
+Main selling points:
+
+- Affordable alternative to expensive custom software.
+- Delivery within 48–72 hours for standard projects.
+- Simple, easy-to-use interfaces.
+- Customized around the customer's workflow.
+- No complicated installation for spreadsheet and Notion solutions.
+- Free Google Sheets and Notion options wherever applicable.
+- One revision round included in applicable packages.
+
+The website must be conversion-focused.
+
+Primary conversion goals:
+1. WhatsApp enquiries.
+2. Pricing and package enquiries.
+3. Intake form submissions through an external form URL.
+
+---
+
+# 2. TECHNOLOGY STACK AND DEPLOYMENT
+
+Use:
+
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- Lucide React icons.
+- Native JavaScript for calculations and interactions.
+
+Deployment target: Cloudflare Pages.
+
+GitHub repository compatibility is mandatory.
+
+Technical requirements:
+
+- 100% static frontend.
+- No backend.
+- No database.
+- No authentication.
+- No paid API.
+- No secret API keys.
+- No server-side functions.
+- No external AI API.
+- No payment gateway integration requiring a backend.
+- No paid UI libraries.
+- No unnecessary dependencies.
+
+All interactive features must work directly in the browser.
+
+Use local component state for interactive demonstrations.
+
+Persist only non-sensitive preferences if necessary.
+
+Do not collect, store, or transmit personal financial information entered into the demo calculators.
+
+The website must build successfully using:
+
+npm install
+npm run build
+
+Cloudflare Pages configuration:
+
+Build command: npm run build
+Build output directory: dist
+
+Do not require a custom server or Node backend at deployment time.
+
+---
+
+# 3. DESIGN DIRECTION
+
+Create a premium, modern, minimal SaaS-inspired design.
+
+Visual inspiration:
+- Linear.
+- Stripe.
+- Framer.
+- Modern SaaS landing pages.
+- Premium financial dashboard interfaces.
+
+Do not copy any existing website.
+
+Design personality:
+
+- Clean.
+- Trustworthy.
+- Professional.
+- Modern.
+- Friendly.
+- Premium but affordable.
+
+Color palette:
+
+Primary background: #F8FAFC
+Secondary background: #FFFFFF
+Primary text: #0F172A
+Secondary text: #64748B
+Primary accent: #635BFF
+Secondary accent: #14B8A6
+Border: #E2E8F0
+Success: #16A34A
+
+Use subtle gradients sparingly.
+
+Typography:
+- Use Inter or a comparable modern sans-serif font.
+- Strong visual hierarchy.
+- Large but readable headlines.
+- Comfortable paragraph line height.
+
+UI styling:
+
+- Rounded cards.
+- Soft shadows.
+- Subtle borders.
+- Consistent spacing.
+- Modern buttons.
+- Elegant form controls.
+- Subtle hover animations.
+- Smooth scrolling.
+- Restrained motion.
+
+Avoid:
+- Excessive gradients.
+- Excessive glassmorphism.
+- Too many colors.
+- Oversized decorative illustrations.
+- Cluttered layouts.
+- Generic stock-photo-heavy designs.
+- Excessive animations.
+
+Use custom CSS illustrations, dashboard mockups, and interface previews wherever possible.
+
+The website must look excellent on desktop, tablet, and mobile.
+
+---
+
+# 4. GLOBAL CONFIGURATION VARIABLES
+
+Create a clearly documented configuration file:
+
+src/config/siteConfig.ts
+
+All editable business information must be placed here.
+
+Use these constants:
+
+export const SITE_CONFIG = {
+  businessName: "Your Business Name",
+  tagline: "Simple Tools. Smarter Business.",
+  whatsappNumber: "919XXXXXXXXX",
+  email: "hello@example.com",
+
+  whatsappDefaultMessage:
+    "Hi! I'm interested in your custom business tools. Please share more details.",
+
+  intakeFormUrl: "https://forms.gle/REPLACE_WITH_YOUR_FORM",
+  paymentUrlIndia: "",
+  paymentUrlInternational: "",
+
+  currencyDefault: "INR",
+
+  deliveryTime: "48–72 hours",
+
+  supportEmail: "hello@example.com",
+
+  instagramUrl: "",
+  facebookUrl: "",
+  linkedinUrl: ""
+};
+
+IMPORTANT:
+
+- WhatsApp number must be stored without + or spaces.
+- Create WhatsApp URLs dynamically.
+- Encode WhatsApp messages safely.
+- If a URL is empty or still contains a placeholder, do not show a broken link.
+- Use clearly labeled comments explaining how to replace each value.
+- Never hardcode business contact details in multiple components.
+
+All configuration must be changeable without editing the main application.
+
+---
+
+# 5. WEBSITE STRUCTURE
+
+Create these sections in this exact order:
+
+1. Navigation.
+2. Hero.
+3. Trust indicators.
+4. Interactive live demo.
+5. Services showcase.
+6. Pricing.
+7. How it works.
+8. Why choose us.
+9. FAQ.
+10. Final CTA.
+11. Footer.
+
+Use a single-page layout with navigation links scrolling to the corresponding sections.
+
+---
+
+# 6. NAVIGATION BAR
+
+Create a clean sticky navigation bar.
+
+Left:
+- Custom text-based logo using the business name.
+- Small modern geometric icon.
+
+Center/right navigation:
+- Home.
+- Live Demo.
+- Services.
+- Pricing.
+- How It Works.
+- FAQ.
+
+Primary CTA:
+"Get Started"
+
+Secondary CTA:
+WhatsApp icon and "Chat with Us".
+
+Mobile:
+- Responsive hamburger menu.
+- Smooth opening and closing.
+- Close menu after selecting a navigation item.
+- Ensure accessible touch targets.
+- Avoid horizontal scrolling.
+
+---
+
+# 7. HERO SECTION
+
+Create an exceptional hero section.
+
+Headline:
+
+"Stop Managing Your Business With Messy Spreadsheets."
+
+Alternative supporting line:
+
+"Get simple, powerful business tools built around the way you actually work."
+
+Subheadline:
+
+"Custom Google Sheets, Notion dashboards, trackers and lightweight mini-apps for small businesses, freelancers and creators. Affordable, easy to use, and delivered in 48–72 hours."
+
+Primary CTA:
+
+"See Demo & Pricing"
+
+Scroll to the interactive demo or pricing section.
+
+Secondary CTA:
+
+"Chat on WhatsApp"
+
+Open the configured WhatsApp conversation.
+
+Display three small trust indicators below the CTA:
+
+- Delivery in 48–72 Hours.
+- Affordable One-Time Pricing.
+- Customized for Your Workflow.
+
+Hero visual:
+
+Create a premium dashboard mockup on the right side.
+
+The mockup should include:
+
+- Monthly Revenue.
+- Monthly Expenses.
+- Net Profit.
+- Pending Payments.
+- A small revenue chart.
+- A recent transactions list.
+- A clean dashboard navigation.
+
+Use realistic sample data.
+
+This must be a visual demonstration only, not a real customer dashboard.
+
+On mobile, show a compact dashboard preview below the headline and CTAs.
+
+---
+
+# 8. INTERACTIVE LIVE DEMO SECTION
+
+This is one of the most important parts of the website.
+
+Create a visually impressive interactive calculator area.
+
+Section heading:
+
+"Try Before You Buy."
+
+Subheading:
+
+"Explore how simple your financial tracking can become. Test our live demos directly on this page."
+
+Create two tabs:
+
+TAB 1: LOAN & EMI PREPAYMENT CALCULATOR
+
+Inputs:
+
+1. Loan Amount (₹).
+   Default: 1000000.
+
+2. Annual Interest Rate (%).
+   Default: 10.
+
+3. Loan Tenure (Years).
+   Default: 20.
+
+4. Extra Monthly Payment (₹).
+   Default: 3000.
+
+Outputs:
+
+- Regular Monthly EMI.
+- New Monthly Payment.
+- Original Total Interest.
+- Estimated Interest After Prepayment.
+- Total Interest Saved.
+- Months Reduced.
+- Estimated Loan Closure Time.
+
+Calculation requirements:
+
+Use the standard reducing-balance EMI formula:
+
+EMI = P × r × (1+r)^n / ((1+r)^n - 1)
+
+Where:
+P = principal.
+r = monthly interest rate.
+n = number of monthly instalments.
+
+Calculate the original amortization schedule.
+
+Calculate a second amortization schedule where the extra payment is applied every month.
+
+Compare both schedules to calculate:
+
+- Original interest.
+- New interest.
+- Interest savings.
+- Original loan duration.
+- New loan duration.
+- Months reduced.
+
+Use month-by-month amortization for the prepayment calculation.
+
+Important calculation rules:
+
+- Do not assume the loan closes exactly at the scheduled final payment.
+- Cap the last payment at the outstanding principal and accrued interest.
+- Prevent negative balances.
+- Handle zero interest rates.
+- Handle invalid or empty inputs.
+- Prevent infinite loops.
+- Display results in Indian number formatting for INR.
+- Use correct currency formatting.
+- Update results immediately when inputs change.
+- Clearly indicate that calculations are estimates and actual lender calculations may differ.
+- Add a Reset button.
+
+Present results in attractive metric cards.
+
+Highlight:
+
+"Potential Interest Savings"
+
+with a prominent success-colored visual treatment.
+
+Include a small visual comparison chart for original versus prepayment loan duration.
+
+TAB 2: SMALL BUSINESS CASH-FLOW ESTIMATOR
+
+Inputs:
+
+1. Average Daily Sales (₹).
+   Default: 5000.
+
+2. Average Daily Expenses (₹).
+   Default: 2500.
+
+3. Pending Customer Credit / Dues (₹).
+   Default: 15000.
+
+4. Days in Month.
+   Default: 30.
+
+Outputs:
+
+- Estimated Monthly Sales.
+- Estimated Monthly Expenses.
+- Estimated Monthly Operating Profit.
+- Pending Customer Dues.
+- Estimated Cash in Hand.
+
+Calculation:
+
+Monthly Sales = Daily Sales × Days.
+
+Monthly Expenses = Daily Expenses × Days.
+
+Monthly Operating Profit = Monthly Sales - Monthly Expenses.
+
+Estimated Cash in Hand = Monthly Sales - Monthly Expenses - Pending Customer Credit.
+
+Clearly explain that this is a simplified estimator, not a complete accounting or cash-flow statement.
+
+If cash in hand is negative, show a warning rather than presenting a negative value as a success.
+
+Display:
+
+- Revenue.
+- Expenses.
+- Operating Profit.
+- Pending Dues.
+- Estimated Cash in Hand.
+
+Use a clean visual breakdown or progress bar.
+
+Add a Reset button.
+
+IMPORTANT FOR BOTH TABS:
+
+All calculations must work in the browser without an external API.
+
+Never create buttons that do nothing.
+
+Do not display fake calculations.
+
+Do not require visitors to register to use the demo.
+
+All input values are sample values and should be editable.
+
+Add a small note:
+
+"Your demo inputs are processed locally in your browser. Nothing is submitted to our servers."
+
+---
+
+# 9. SERVICES SHOWCASE
+
+Heading:
+
+"Tools Built for Your Everyday Work."
+
+Subheading:
+
+"From simple trackers to customized mini-apps, get exactly what your workflow needs."
+
+Create exactly three premium service cards.
+
+CARD 1:
+
+Title:
+"Loan & EMI Debt Payoff Tracker"
+
+Description:
+
+"Take control of your loans with a clear repayment dashboard. Track EMIs, extra payments, outstanding balances and interest savings."
+
+Features:
+
+- EMI tracking.
+- Extra payment tracking.
+- Loan balance overview.
+- Interest-saving calculations.
+- Repayment progress dashboard.
+
+Tag:
+"Personal Finance"
+
+CTA:
+"Customize This Tool"
+
+CARD 2:
+
+Title:
+"Small Business Cash-Flow Dashboard"
+
+Description:
+
+"Understand where your business money goes. Track daily sales, expenses, pending dues and monthly profit in one organized dashboard."
+
+Features:
+
+- Daily sales tracking.
+- Expense management.
+- Customer credit tracking.
+- Monthly profit summary.
+- Cash-flow overview.
+
+Tag:
+"Small Business"
+
+CTA:
+"Customize This Tool"
+
+CARD 3:
+
+Title:
+"Custom Mini-App & Shop Management Tool"
+
+Description:
+
+"Replace scattered notebooks and spreadsheets with a simple digital system designed around your business."
+
+Features:
+
+- Custom workflows.
+- Inventory tracking.
+- Sales and purchase records.
+- Customer management.
+- Business-specific dashboards.
+
+Tag:
+"Custom Solutions"
+
+CTA:
+"Discuss Your Project"
+
+Each CTA should open WhatsApp with a contextual prefilled message.
+
+Visuals:
+
+Create original dashboard preview illustrations for each card.
+
+Do not use random stock photos.
+
+Cards should have consistent dimensions, spacing and alignment.
+
+Add subtle hover interactions.
+
+---
+
+# 10. PRICING SECTION
+
+Heading:
+
+"Simple Pricing. No Surprise Costs."
+
+Subheading:
+
+"Start small or get a fully customized solution. Pay once for the setup unless you choose ongoing support."
+
+Create an interactive currency toggle:
+
+INR ₹ | USD $
+
+Default selection: INR.
+
+The currency switch must update all four pricing cards instantly.
+
+Use local component state.
+
+Do not reload the page.
+
+PRICING CARD 1:
+
+Name:
+"Ready Template"
+
+INR:
+₹499 – ₹999
+
+USD:
+$9 – $19
+
+Billing:
+One-time payment.
+
+Description:
+"Ready-to-use templates for common personal and business workflows."
+
+Features:
+- Instant digital template delivery where available.
+- Basic setup instructions.
+- Standard features.
+- Self-service usage.
+
+CTA:
+"Get Template"
+
+PRICING CARD 2:
+
+Name:
+"Done-For-You Setup"
+
+INR:
+₹2,500 – ₹7,500
+
+USD:
+$35 – $95
+
+Billing:
+One-time payment.
+
+Badge:
+"Most Popular"
+
+Description:
+"We customize and configure your tool around your actual workflow."
+
+Features:
+- Customized template.
+- Your categories and fields.
+- Dashboard configuration.
+- Sample data setup.
+- One revision round.
+- Delivery in 48–72 hours for standard projects.
+
+CTA:
+"Get My Custom Tool"
+
+This card should receive the strongest visual emphasis.
+
+PRICING CARD 3:
+
+Name:
+"Custom Mini-App + Setup"
+
+INR:
+₹8,000 – ₹15,000
+
+USD:
+$100 – $180
+
+Billing:
+One-time payment.
+
+Description:
+"A lightweight custom application designed around your business requirements."
+
+Features:
+- Custom interface.
+- Workflow design.
+- Relevant tracking features.
+- Dashboard.
+- Setup assistance.
+- One revision round.
+
+CTA:
+"Discuss Custom App"
+
+PRICING CARD 4:
+
+Name:
+"Monthly Care Retainer"
+
+INR:
+₹1,500 – ₹5,000 / month
+
+USD:
+$20 – $60 / month
+
+Billing:
+Monthly.
+
+Description:
+"Keep your existing systems organized, updated and running smoothly."
+
+Features:
+- Minor updates.
+- Dashboard adjustments.
+- Ongoing support.
+- Small improvements.
+- Priority assistance.
+
+CTA:
+"Ask About Support"
+
+Pricing functionality:
+
+- INR/USD toggle updates every card.
+- Clearly identify one-time versus monthly pricing.
+- Do not imply automatic currency conversion.
+- Use the specified pricing ranges exactly.
+- Make pricing values easy to update in a centralized data file.
+- Each pricing CTA should open WhatsApp with the selected package name in the message.
+- If payment URLs are configured, provide a payment option where appropriate.
+- Never invent checkout functionality or claim that payment has been processed.
+
+Add a small disclaimer:
+
+"Final pricing depends on the features and customization required. We confirm the scope and price before starting."
+
+---
+
+# 11. HOW IT WORKS
+
+Heading:
+
+"From Messy Workflow to Simple System."
+
+Create three attractive horizontal process cards on desktop and vertically stacked cards on mobile.
+
+STEP 1:
+
+Title:
+"Choose Your Package"
+
+Description:
+"Pick a ready template, customized setup or custom mini-app. Fill out our short 2-minute intake form explaining what you need."
+
+Icon:
+Clipboard/List.
+
+STEP 2:
+
+Title:
+"We Build Your Tool"
+
+Description:
+"We organize your workflow, build your dashboard and configure your tracking system. Standard projects are delivered within 48–72 hours."
+
+Icon:
+Settings/Gear.
+
+STEP 3:
+
+Title:
+"Review & Start Using"
+
+Description:
+"Receive your completed tool, review the setup and request one included revision."
+
+Icon:
+Check Circle.
+
+Include a CTA:
+
+"Start Your Project"
+
+Open the configured intake form.
+
+If the intake form URL is not configured, open WhatsApp instead.
+
+---
+
+# 12. WHY CHOOSE US
+
+Heading:
+
+"Why Pay for Expensive Software You Don't Need?"
+
+Create four benefit blocks.
+
+1. Affordable by Design.
+
+"Get practical business tools without the cost of enterprise software or expensive custom development."
+
+2. Built Around Your Workflow.
+
+"We adapt the tool to your business rather than forcing you into a complicated generic system."
+
+3. Easy to Use.
+
+"Simple dashboards, understandable inputs and organized information."
+
+4. Flexible & Practical.
+
+"Start with a spreadsheet or template and move toward a lightweight mini-app when your needs grow."
+
+Use clean icons and subtle visual separation.
+
+Do not make unsupported claims about guaranteed savings or business growth.
+
+---
+
+# 13. FAQ ACCORDION
+
+Heading:
+
+"Frequently Asked Questions."
+
+Create an accessible accordion.
+
+Include these questions and answers:
+
+Q1. Do I need to pay for Google Sheets or Notion?
+
+Answer:
+"No. Basic Google Sheets and Notion usage can be free. We build many solutions using their free plans. Some advanced features or platform-specific limitations may require a paid subscription, but we will explain this before starting."
+
+Q2. Can you clean up my existing Excel spreadsheet?
+
+Answer:
+"Yes. We can review your existing Excel files, organize messy data, improve formulas, create dashboards and convert suitable workflows into a cleaner system."
+
+Q3. Is my business data private?
+
+Answer:
+"We follow a privacy-conscious workflow. We only request the information needed to build your tool. Whenever practical, we use sample data during development. Your demo calculator entries remain in your browser. Never submit passwords, bank credentials or highly sensitive information."
+
+Q4. How long does delivery take?
+
+Answer:
+"Most standard projects are delivered within 48–72 hours after the requirements and required information are confirmed. Larger or more complex projects may require additional time."
+
+Q5. Can you create a tool specifically for my shop or business?
+
+Answer:
+"Yes. We can create customized trackers, dashboards and lightweight mini-apps around your business requirements."
+
+Q6. What if I need changes after delivery?
+
+Answer:
+"One round of revisions is included in the applicable packages. Additional changes or new features can be discussed separately."
+
+Q7. Do you provide mobile-friendly tools?
+
+Answer:
+"Yes. We prioritize mobile-friendly layouts. Google Sheets, Notion and web-based solutions can be accessed on supported mobile devices, although individual platform capabilities may vary."
+
+Q8. Do you offer refunds?
+
+Answer:
+"Refund eligibility depends on the type of product and whether customized work has started. The applicable terms will be shared before payment."
+
+Accordion functionality:
+
+- Open and close smoothly.
+- Support keyboard interaction.
+- Use accessible buttons and ARIA attributes.
+- Allow either one item open at a time or independent opening.
+- Make the open state visually clear.
+
+---
+
+# 14. FINAL CTA SECTION
+
+Create a strong final conversion section.
+
+Headline:
+
+"Your Business Deserves Better Tools."
+
+Subheadline:
+
+"Tell us what's slowing you down. We'll help you turn it into a simple, organized system."
+
+Primary CTA:
+
+"Start Your Project"
+
+Secondary CTA:
+
+"Chat on WhatsApp"
+
+Small text:
+
+"No complicated software. No unnecessary features. Just tools that make everyday work easier."
+
+Use a premium contrasting background.
+
+---
+
+# 15. FOOTER
+
+Include:
+
+- Business name/logo.
+- Short description.
+- Navigation links.
+- Services links.
+- Email contact.
+- WhatsApp contact.
+- Social media links only if configured.
+- Privacy Policy link.
+- Terms & Conditions link.
+
+Copyright:
+
+"© [Current Year] [Business Name]. All rights reserved."
+
+Use the actual current year dynamically.
+
+Do not create broken social links.
+
+Create simple static Privacy Policy and Terms & Conditions pages or sections within the project.
+
+Privacy Policy should explain:
+- What information is collected through external forms or direct communication.
+- That demo calculator data is processed locally.
+- That the static website itself does not transmit calculator inputs.
+- That external services such as WhatsApp, Google Forms and payment providers follow their own privacy policies.
+
+Terms should explain:
+- Scope confirmation.
+- Delivery estimates.
+- Revision policy.
+- Pricing.
+- Third-party platform limitations.
+- Refund terms.
+
+Do not claim legal compliance certifications that have not been obtained.
+
+---
+
+# 16. WHATSAPP INTEGRATION
+
+Implement centralized WhatsApp integration.
+
+Create a helper function:
+
+getWhatsAppUrl(message)
+
+It should generate:
+
+https://wa.me/WHATSAPP_NUMBER?text=ENCODED_MESSAGE
+
+Use the configured number.
+
+Different buttons should have contextual messages.
+
+Examples:
+
+Hero:
+"Hi! I would like to know more about your custom business tools."
+
+Loan tracker:
+"Hi! I'm interested in a customized Loan & EMI Tracker."
+
+Cash-flow dashboard:
+"Hi! I need a Small Business Cash-Flow Dashboard."
+
+Custom mini-app:
+"Hi! I want to discuss a custom mini-app for my business."
+
+Pricing:
+"Hi! I'm interested in the [PACKAGE NAME] package."
+
+All WhatsApp links should:
+- Open in a new tab.
+- Use safe rel attributes.
+- Work on mobile and desktop.
+- Have proper fallback behavior if the number is not configured.
+
+Add a small floating WhatsApp button at the bottom-right corner.
+
+Do not obstruct important content or mobile navigation.
+
+---
+
+# 17. SEO AND PERFORMANCE
+
+Implement basic technical SEO.
+
+Page title:
+
+"Custom Business Tools, Trackers & Mini-Apps | [Business Name]"
+
+Meta description:
+
+"Affordable custom Google Sheets, Notion dashboards, business trackers and lightweight mini-apps for small businesses, freelancers and creators. Delivered in 48–72 hours."
+
+Include:
+- Canonical URL placeholder.
+- Open Graph metadata.
+- Twitter card metadata.
+- Theme color.
+- Favicon placeholder.
+- Semantic HTML5.
+- Proper heading hierarchy.
+- Descriptive image alt text.
+- Basic LocalBusiness or ProfessionalService structured data only if the actual business information is configured and accurate.
+
+Performance:
+- Keep dependencies minimal.
+- Avoid unnecessary animations.
+- Lazy-load non-critical imagery.
+- Avoid large external images.
+- Prevent layout shifts.
+- Optimize for mobile.
+- Ensure smooth scrolling.
+- Avoid unnecessary re-renders.
+
+Accessibility:
+- Good color contrast.
+- Keyboard navigation.
+- Visible focus states.
+- Accessible labels.
+- Accessible accordion.
+- Semantic buttons and links.
+- Minimum 44px interactive touch targets.
+- Respect prefers-reduced-motion.
+
+---
+
+# 18. RESPONSIVE DESIGN REQUIREMENTS
+
+Desktop:
+- Maximum content width around 1200–1280px.
+- Balanced whitespace.
+- Multi-column service and pricing layouts.
+- Attractive dashboard mockups.
+- Sticky navigation.
+
+Tablet:
+- Adapt grid layouts.
+- Prevent text overflow.
+- Keep buttons comfortable to use.
+
+Mobile:
+- Single-column sections where appropriate.
+- Compact hero.
+- Full-width CTA buttons when suitable.
+- Stack pricing cards.
+- Make calculator inputs comfortable.
+- Stack calculator results.
+- Ensure charts fit the viewport.
+- Use a mobile-friendly tab layout.
+- No horizontal page overflow.
+- Floating WhatsApp button must not overlap other controls.
+
+Test at:
+- 360px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1440px.
+
+---
+
+# 19. COMPONENT ARCHITECTURE
+
+Use a clean and maintainable structure similar to:
+
+src/
+  components/
+    Navbar.tsx
+    Hero.tsx
+    TrustIndicators.tsx
+    LiveDemo.tsx
+    LoanCalculator.tsx
+    CashFlowCalculator.tsx
+    Services.tsx
+    ServiceCard.tsx
+    Pricing.tsx
+    PricingCard.tsx
+    CurrencyToggle.tsx
+    HowItWorks.tsx
+    WhyChooseUs.tsx
+    FAQ.tsx
+    FinalCTA.tsx
+    Footer.tsx
+    WhatsAppButton.tsx
+    DashboardPreview.tsx
+
+  config/
+    siteConfig.ts
+    pricingConfig.ts
+
+  utils/
+    calculations.ts
+    currency.ts
+    whatsapp.ts
+    formatting.ts
+
+  App.tsx
+  main.tsx
+  index.css
+
+Use reusable components and proper TypeScript interfaces.
+
+Keep business configuration separate from UI.
+
+Keep calculations separate from React components.
+
+Do not put the entire website into one enormous component.
+
+---
+
+# 20. FUNCTIONAL TESTING REQUIREMENTS
+
+Before declaring the project complete, test the following:
+
+NAVIGATION:
+- All navigation links scroll to the right section.
+- Mobile menu opens and closes.
+- No broken anchors.
+
+LOAN CALCULATOR:
+- EMI formula is correct.
+- Zero interest works.
+- Extra payment reduces interest and tenure.
+- No negative balance.
+- Final payment is capped correctly.
+- Invalid inputs are handled.
+- Results update immediately.
+
+CASH-FLOW CALCULATOR:
+- Sales calculations work.
+- Expense calculations work.
+- Profit calculations work.
+- Cash-in-hand calculations work.
+- Negative cash is clearly identified.
+- Invalid inputs are handled.
+
+PRICING:
+- INR is the default.
+- USD toggle works.
+- All four pricing cards update.
+- Monthly and one-time billing labels remain correct.
+- Correct package name is included in WhatsApp messages.
+
+WHATSAPP:
+- Correct number is used.
+- Messages are URL-encoded.
+- No broken links when configuration is empty.
+
+FAQ:
+- All accordion items work.
+- Keyboard accessibility works.
+
+RESPONSIVENESS:
+- No horizontal overflow.
+- No overlapping elements.
+- No broken mobile cards.
+- Calculator controls remain usable.
+
+BUILD:
+- npm install succeeds.
+- npm run build succeeds.
+- No TypeScript errors.
+- No missing imports.
+- No missing assets.
+- No console errors caused by the application.
+
+---
+
+# 21. IMPORTANT DEVELOPMENT RULES
+
+1. Build the complete website, not just a design preview.
+2. Do not stop after creating the hero section.
+3. Do not leave placeholder sections.
+4. Do not use fake interactive elements.
+5. Do not use non-functional buttons.
+6. Do not invent customer testimonials, customer counts, ratings or revenue claims.
+7. Do not introduce backend dependencies.
+8. Do not introduce paid services.
+9. Do not require API keys.
+10. Do not implement fake payment processing.
+11. Do not send calculator data anywhere.
+12. Do not overcomplicate the UI.
+13. Prioritize actual functionality over decorative effects.
+14. Maintain a premium and consistent design system.
+15. Keep all important business settings centralized.
+16. Ensure the project is deployable on Cloudflare Pages.
+
+# 22. FINAL DELIVERY
+
+Generate the complete React + TypeScript + Vite project.
+
+Provide:
+
+1. Complete source code.
+2. All required components.
+3. All required utility functions.
+4. Configuration files.
+5. Tailwind configuration if needed by the chosen Tailwind version.
+6. Package.json.
+7. Vite configuration.
+8. index.html with SEO metadata.
+9. README.md.
+10. Cloudflare Pages deployment instructions.
+
+The README must explain:
+
+- How to install dependencies.
+- How to run locally.
+- How to replace the business name.
+- How to replace the WhatsApp number.
+- How to replace email.
+- How to configure intake form URL.
+- How to configure payment URLs.
+- How to change pricing.
+- How to build.
+- How to deploy on Cloudflare Pages through GitHub.
+
+FINAL INSTRUCTION:
+
+First inspect your generated project for completeness.
+
+Then implement every section and interaction.
+
+Finally run the production build and fix any errors.
+
+Do not report that testing passed unless you actually ran the relevant checks.
+
+The final result should feel like a premium, trustworthy SaaS product website that sells affordable custom business tools—not a basic freelancer landing page.
+
+Build the entire website now.

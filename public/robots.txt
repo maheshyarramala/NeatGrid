@@ -1,0 +1,5 @@
+# Replace https://REPLACE_WITH_YOUR_DOMAIN.com with your live domain before submitting to Google Search Console
+User-agent: *
+Allow: /
+
+Sitemap: https://REPLACE_WITH_YOUR_DOMAIN.com/sitemap.xml
