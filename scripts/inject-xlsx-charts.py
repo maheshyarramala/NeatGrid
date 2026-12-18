@@ -417,7 +417,23 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
         sheet_xml = f.read()
     drawing_tag = f'<drawing r:id="{drawing_rid}"/>'
     if "<drawing " not in sheet_xml:
-        sheet_xml = sheet_xml.replace("</worksheet>", f"{drawing_tag}</worksheet>")
+        # CT_Worksheet requires <drawing> before <legacyDrawing>, <picture>,
+        # <oleObjects>, <tableParts> and especially <extLst>. Appending the
+        # relationship after </sheetData> or </worksheet> can leave the XLSX
+        # readable in Excel's repair path but cause Google Sheets to silently
+        # discard every chart on import.
+        insertion_points = [
+            "<legacyDrawing", "<legacyDrawingHF", "<picture",
+            "<oleObjects", "<controls", "<webPublishItems",
+            "<tableParts", "<extLst", "</worksheet>",
+        ]
+        insert_at = next(
+            (sheet_xml.find(tag) for tag in insertion_points if sheet_xml.find(tag) >= 0),
+            -1,
+        )
+        if insert_at < 0:
+            raise ValueError(f"Could not find a valid worksheet drawing insertion point in {sheet_filename}")
+        sheet_xml = sheet_xml[:insert_at] + drawing_tag + sheet_xml[insert_at:]
         with open(sheet_path, "w", encoding="utf-8") as f:
             f.write(sheet_xml)
 
