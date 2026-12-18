@@ -59,7 +59,8 @@ function addStatusFormatting(ws: ExcelJS.Worksheet) {
 }
 
 function addDashboardQuickGuide(ws: ExcelJS.Worksheet, file: string) {
-  const row = Math.min(Math.max(ws.rowCount + 1, 49), 55);
+  // Place the guide after all dashboard panels; fixed rows can overlap extended dashboards.
+  const row = Math.max(ws.rowCount + 2, 49);
   const messages: Record<string, string> = {
     "pro-daily-sales-stock-tracker.xlsx": "QUICK START  |  1. Maintain your product list  2. Enter each bill in Daily Sales  3. Record purchases and expenses  4. Review stock alerts and cash flow here.",
     "pro-customer-credit-aging-ledger.xlsx": "QUICK START  |  1. Add customers  2. Record every credit invoice  3. Log each collection, including partial payments  4. Follow up on overdue balances.",
