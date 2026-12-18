@@ -395,7 +395,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
 
   // TAB 1: Pure Visual Executive Dashboard (Rows 1..48)
   const dash = wb.addWorksheet("Executive Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  paintDashboardCanvas(dash, 49);
+  paintDashboardCanvas(dash, 58);
   styleDashBanner(
     dash,
     "Multi-Loan Portfolio & EMI Repayment Dashboard",
@@ -545,6 +545,37 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(dash.getRow(r).getCell(16), { numFmt: PCT_FMT, align: "right", bg: COLORS.indigoSoft, textColor: COLORS.indigo, bold: true });
   });
 
+  // Upcoming EMI due-date watchlist (edit dates in Loan Portfolio column O).
+  styleSummaryPanelHeader(dash, 2, 16, "B", "P", 50, "Upcoming EMI Payments — Due-Date Watchlist");
+  dash.getRow(51).height = 21;
+  [["B51", "Loan / Lender"], ["G51", "Next Due Date"], ["J51", "Monthly EMI"], ["M51", "Payment Status"]].forEach(([addr, label]) => {
+    const cell = dash.getCell(addr);
+    cell.value = label;
+    cell.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cell.border = BORDER_THIN;
+    cell.alignment = { vertical: "middle", horizontal: "center" };
+  });
+  for (let i = 0; i < 6; i++) {
+    const r = 52 + i;
+    const src = 5 + i;
+    const loan = sampleLoans[i];
+    const due = loan ? new Date(Date.UTC(2027, 0, [5, 8, 10, 15, 20, 25][i])) : null;
+    dash.getRow(r).height = 21;
+    dash.mergeCells("B" + r + ":F" + r);
+    dash.mergeCells("G" + r + ":I" + r);
+    dash.mergeCells("J" + r + ":L" + r);
+    dash.mergeCells("M" + r + ":P" + r);
+    dash.getCell("B" + r).value = { formula: "IF('Loan Portfolio'!A" + src + '="","",\\'Loan Portfolio\\'!A' + src + '&" · "&\\'Loan Portfolio\\'!B' + src + ")", result: loan ? loan[0] + " · " + loan[1] : "" };
+    dash.getCell("G" + r).value = { formula: "IF('Loan Portfolio'!O" + src + '=0,"",\\'Loan Portfolio\\'!O' + src + ")", result: due };
+    dash.getCell("J" + r).value = { formula: "IF('Loan Portfolio'!A" + src + '="",0,\\'Loan Portfolio\\'!F' + src + ")", result: loan ? Math.round((loan[2] * (loan[3] / 12) * Math.pow(1 + loan[3] / 12, loan[4])) / (Math.pow(1 + loan[3] / 12, loan[4]) - 1)) : 0 };
+    dash.getCell("M" + r).value = { formula: "IF('Loan Portfolio'!A" + src + '="","",\\'Loan Portfolio\\'!P' + src + ")", result: loan ? "On Track" : "" };
+    styleDataCell(dash.getCell("B" + r), { bold: true });
+    styleDataCell(dash.getCell("G" + r), { numFmt: DATE_FMT, align: "center" });
+    styleDataCell(dash.getCell("J" + r), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getCell("M" + r), { align: "center", bold: true });
+  }
+
   // TAB 2: Loan Portfolio & Chart Data (Clean Structured Calculation Tab)
   const port = wb.addWorksheet("Loan Portfolio", { properties: { tabColor: { argb: COLORS.navyMid } } });
   port.views = [{ state: "frozen", ySplit: 4 }];
@@ -554,11 +585,11 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     "Edit light-blue loan cells in rows 5–10. Payment totals, How-We-Paid mode splits, and monthly trends update from Payment History.",
     "M"
   );
-  styleTableHeader(port.getRow(4), 1, 14, COLORS.navyMid);
+  styleTableHeader(port.getRow(4), 1, 16, COLORS.navyMid);
   [
     "Loan Name", "Lender", "Principal", "Rate %", "Tenure (Mo)", "Std EMI",
     "Extra / Mo", "# Payments", "Total Paid", "Principal Repaid", "Interest Paid",
-    "Remaining Balance", "% Repaid", "Outstanding Rank",
+    "Remaining Balance", "% Repaid", "Outstanding Rank", "Next EMI Due Date", "Due Status",
   ].forEach((h, i) => (port.getRow(4).getCell(i + 1).value = h));
 
   for (let i = 0; i < 6; i++) {
@@ -573,6 +604,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
       row.getCell(4).value = s[3];
       row.getCell(5).value = s[4];
       row.getCell(7).value = s[5];
+      row.getCell(15).value = new Date(Date.UTC(2027, 0, [5, 8, 10, 15, 20, 25][i]));
     }
     const loanPays = s ? samplePayments.filter((p) => p[2] === s[0]) : [];
     const cnt = loanPays.length;
@@ -617,6 +649,9 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(row.getCell(12), { numFmt: INR_FMT, align: "right", bold: true });
     styleDataCell(row.getCell(13), { numFmt: PCT_FMT, align: "right", bold: true });
     styleDataCell(row.getCell(14), { numFmt: INT_FMT, align: "center" });
+    row.getCell(16).value = { formula: 'IF(A'+rIdx+'="","",IF(O'+rIdx+'=0,"Set due date",IF(COUNTIFS(\'Payment History\'!$C$5:$C$400,A'+rIdx+',\'Payment History\'!$E$5:$E$400,"Regular EMI",\'Payment History\'!$B$5:$B$400,">="&O'+rIdx+',\'Payment History\'!$B$5:$B$400,"<="&TODAY())>0,"Paid",IF(O'+rIdx+'<TODAY(),"Overdue",IF(O'+rIdx+'<=TODAY()+7,"Due Soon","On Track")))))', result: s ? "On Track" : "" };
+    styleDataCell(row.getCell(15), { isInput: true, numFmt: DATE_FMT, align: "center" });
+    styleDataCell(row.getCell(16), { align: "center", bold: true });
   }
 
   // How We Paid Mode Breakdown (A15:D21)
@@ -682,7 +717,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right", bold: true });
   }
-  [24, 15, 15, 11, 12, 13, 13, 12, 14, 15, 14, 16, 11, 15].forEach((w, i) => (port.getColumn(i + 1).width = w));
+  [24, 15, 15, 11, 12, 13, 13, 12, 14, 15, 14, 16, 11, 15, 18, 16].forEach((w, i) => (port.getColumn(i + 1).width = w));
 
   // TAB 3: Payment History
   const hist = wb.addWorksheet("Payment History", { properties: { tabColor: { argb: COLORS.teal } } });
@@ -829,7 +864,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   buildSchedule("Loan 2 Schedule", 6);
 
   addInstructionsSheet(wb, "Pro Multi-Loan & Payment Planner", [
-    ["1. Enter Your Loans", "Open the Loan Portfolio tab (rows 5–10) and fill light-blue cells with Loan Name, Lender, Principal, Rate %, Tenure, and planned Extra/Mo."],
+    ["1. Enter Your Loans", "Open the Loan Portfolio tab (rows 5–10) and fill light-blue cells with Loan Name, Lender, Principal, Rate %, Tenure, planned Extra/Mo, and Next EMI Due Date in column O."],
     ["2. Log EMIs & How Paid", "Go to Payment History and record every EMI or Extra Prepayment with Payment Mode (Auto-Debit NACH, UPI, Bank Transfer, Cash, Cheque, Card)."],
     ["3. Executive Dashboard", "Return to Executive Dashboard to view live KPIs, Repayment Split Donut, Monthly Cash Outflow Line, How-We-Paid Bar, and Loan-by-Loan Progress."],
   ]);
