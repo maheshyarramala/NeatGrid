@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "sheets:generate": "tsx scripts/generate-pro-master-sheets.ts && python scripts/inject-xlsx-charts.py && tsx scripts/polish-pro-workbooks.ts",
+    "sheets:validate": "python scripts/validate-pro-master-sheets.py",
+    "sheets:check": "bun run sheets:generate && bun run sheets:validate"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
