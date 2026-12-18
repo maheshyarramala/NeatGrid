@@ -1971,6 +1971,28 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   dash.getCell("B61").border = BORDER_THIN;
   dash.getRow(61).height = 30;
 
+  styleSummaryPanelHeader(dash, 2, 16, "B", "P", 64, "Input GST Credit — Reconciliation & Invoice Controls");
+  const gstPanelRows = [
+    ["Total GST recorded", "SUM('Expense Log'!$H$5:$H$304)", totalGst, "All recorded GST"],
+    ["Potential claimable ITC", "SUM('Expense Log'!$M$5:$M$304)", sampleExp.filter((e) => e[7] === "Yes").reduce((a, e) => a + e[5] * e[6], 0), "Marked Yes — verify eligibility"],
+    ["Non-claimable GST", "SUMIFS('Expense Log'!$H$5:$H$304,'Expense Log'!$J$5:$J$304,"No")", sampleExp.filter((e) => e[7] === "No").reduce((a, e) => a + e[5] * e[6], 0), "Marked No"],
+    ["Potential ITC bills", "COUNTIFS('Expense Log'!$J$5:$J$304,"Yes",'Expense Log'!$H$5:$H$304,">0")", sampleExp.filter((e) => e[7] === "Yes" && e[5] * e[6] > 0).length, "GST-bearing bills marked Yes"],
+    ["Missing invoice references", "COUNTIFS('Expense Log'!$J$5:$J$304,"Yes",'Expense Log'!$H$5:$H$304,">0",'Expense Log'!$K$5:$K$304,"")", sampleExp.filter((e) => e[7] === "Yes" && e[5] * e[6] > 0 && !e[8]).length, "Enter invoice # before review"],
+  ];
+  gstPanelRows.forEach(([label, formula, result, note], idx) => {
+    const r = 65 + idx;
+    dash.mergeCells("B" + r + ":F" + r);
+    dash.mergeCells("G" + r + ":J" + r);
+    dash.mergeCells("K" + r + ":P" + r);
+    dash.getCell("B" + r).value = label;
+    dash.getCell("G" + r).value = { formula: "=" + formula, result };
+    dash.getCell("K" + r).value = note;
+    styleDataCell(dash.getCell("B" + r), { bold: true });
+    styleDataCell(dash.getCell("G" + r), { numFmt: idx < 3 ? INR_FMT : INT_FMT, align: "right", bold: true });
+    styleDataCell(dash.getCell("K" + r), {});
+    dash.getRow(r).height = 22;
+  });
+
   addInstructionsSheet(wb, "Pro Business Expense & GST Tracker", [
     ["1. Set Category Budgets", "Adjust Monthly Budget targets on the Budget & GST Summary tab."],
     ["2. Log Bills & How Paid", "Add daily vendor bills in Expense Log choosing Account (Bank, UPI, Cash, Card) and GST %."],
