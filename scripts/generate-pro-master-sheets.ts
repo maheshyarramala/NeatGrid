@@ -1221,9 +1221,9 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   // TAB 3: Inventory & Stock
   const inv = wb.addWorksheet("Inventory & Stock");
   inv.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(inv, "Inventory & SKU Stock Control", "Current Stock = Opening + Received - Sold.", "M");
-  styleTableHeader(inv.getRow(4), 1, 18, COLORS.navyMid);
-  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty", "Units Sold", "Net Sales", "Sales Rank", "Low Stock Rank"].forEach(
+  styleTitleBanner(inv, "Inventory, Stock Ageing & Product Profitability", "Current Stock = Opening + Received - Sold. Sales velocity, margin and ageing insights calculate automatically.", "AB");
+  styleTableHeader(inv.getRow(4), 1, 28, COLORS.navyMid);
+  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty", "Units Sold", "Net Sales", "Sales Rank", "Low Stock Rank", "Last Sale Date", "Days Since Last Sale", "Avg Daily Units (90d)", "Stock Cover Days", "Gross Profit", "Gross Margin %", "Profit Rank", "Slow-Moving Rank", "Last Restock Date", "Days Since Restock"].forEach(
     (h, i) => (inv.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 100; i++) {
@@ -1250,7 +1250,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     row.getCell(11).value = s ? { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=0,"Out of Stock",IF(I${rIdx}<=J${rIdx},"Low Stock","In Stock")))`, result: statusStr } : { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=0,"Out of Stock",IF(I${rIdx}<=J${rIdx},"Low Stock","In Stock")))` };
     row.getCell(12).value = { formula: `IF(A${rIdx}="",0,I${rIdx}*D${rIdx})`, result: s ? curr * s[3] : 0 };
     row.getCell(13).value = { formula: `IF(A${rIdx}="",0,I${rIdx}*E${rIdx})`, result: s ? curr * s[4] : 0 };
-    row.getCell(14).value = { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=J${rIdx},MAX(2*J${rIdx}-I${rIdx},0),0))`, result: s ? Math.max(2 * s[6] - curr, 0) : "" };
+    row.getCell(14).value = { formula: `IF(A${rIdx}="","",IF(U${rIdx}>0,MAX(0,ROUNDUP(MAX(J${rIdx},U${rIdx}*30)-I${rIdx},0)),MAX(2*J${rIdx}-I${rIdx},0)))`, result: s ? Math.max(0, Math.ceil(Math.max(s[6], sampleSales.filter((sl) => sl[2] === s[0] && sl[0].getTime() >= Date.now() - 90 * 86400000).reduce((sum, sl) => sum + sl[3], 0) / 90 * 30) - curr) : "" };
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true });
     styleDataCell(row.getCell(3), { isInput: true });
@@ -1267,6 +1267,37 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(row.getCell(14), { numFmt: INT_FMT, align: "right", bold: true, bg: COLORS.tealSoft, textColor: COLORS.greenText });
     row.getCell(15).value = { formula: `IF(A${rIdx}="",0,H${rIdx})`, result: sold };
     const skuNetSales = s ? sampleSales.filter((sl) => sl[2] === s[0]).reduce((sum, sl) => sum + sl[5] - sl[6], 0) : 0;
+    const skuSales = s ? sampleSales.filter((sl) => sl[2] === s[0]) : [];
+    const lastSale = skuSales.length ? new Date(Math.max(...skuSales.map((sl) => sl[0].getTime()))) : null;
+    const daysSinceSale = lastSale ? Math.max(0, Math.floor((Date.now() - lastSale.getTime()) / 86400000)) : 9999;
+    const avgDaily90 = skuSales.filter((sl) => sl[0].getTime() >= Date.now() - 90 * 86400000).reduce((sum, sl) => sum + sl[3], 0) / 90;
+    const stockCover = avgDaily90 > 0 ? curr / avgDaily90 : 0;
+    const grossProfit = s ? skuNetSales - sold * s[3] : 0;
+    const grossMargin = skuNetSales > 0 ? grossProfit / skuNetSales : 0;
+    const lastRestock = s ? samplePurchases.filter((p) => p[2] === s[0] && p[1] === "Stock Restock").map((p) => p[0]).sort((a, b) => b.getTime() - a.getTime())[0] ?? null : null;
+    const daysSinceRestock = lastRestock ? Math.max(0, Math.floor((Date.now() - lastRestock.getTime()) / 86400000)) : 0;
+    row.getCell(19).value = { formula: "IF(A"+rIdx+"=\\"\\",\\"\\",IF(COUNTIFS('Daily Sales'!$C$5:$C$204,A"+rIdx+")=0,\\"\\",MAXIFS('Daily Sales'!$A$5:$A$204,'Daily Sales'!$C$5:$C$204,A"+rIdx+")))", result: lastSale ?? undefined };
+    row.getCell(20).value = { formula: "IF(A"+rIdx+"=\\"\\",\\"\\",IF(S"+rIdx+"=\\"\\",9999,TODAY()-S"+rIdx+"))", result: daysSinceSale };
+    row.getCell(21).value = { formula: "IF(A"+rIdx+"=\\"\\",0,SUMIFS('Daily Sales'!$E$5:$E$204,'Daily Sales'!$C$5:$C$204,A"+rIdx+",'Daily Sales'!$A$5:$A$204,\\">=\\"&TODAY()-90)/90)", result: avgDaily90 };
+    row.getCell(22).value = { formula: "IF(OR(A"+rIdx+"=\\"\\",U"+rIdx+"<=0),\\"\\",I"+rIdx+"/U"+rIdx+")", result: stockCover };
+    row.getCell(23).value = { formula: "IF(A"+rIdx+"=\\"\\",0,P"+rIdx+"-O"+rIdx+"*D"+rIdx+")", result: grossProfit };
+    row.getCell(24).value = { formula: "IFERROR(W"+rIdx+"/P"+rIdx+",0)", result: grossMargin };
+    const profitRank = s ? sampleSkus.filter((x, j) => { const xQty = sampleSales.filter((sl) => sl[2] === x[0]).reduce((sum, sl) => sum + sl[3], 0); const xRevenue = sampleSales.filter((sl) => sl[2] === x[0]).reduce((sum, sl) => sum + sl[5] - sl[6], 0); const xProfit = xRevenue - xQty * x[3]; return xProfit > grossProfit || (xProfit === grossProfit && j < i); }).length + 1 : "";
+    row.getCell(25).value = { formula: "IF(A"+rIdx+"=\\"\\",\\"\\",RANK.EQ(W"+rIdx+",$W$5:$W$104,0)+COUNTIF($W$5:W"+rIdx+",W"+rIdx+")-1)", result: profitRank };
+    const slowRank = s && curr > 0 ? sampleSkus.filter((x, j) => { const xs = sampleSales.filter((sl) => sl[2] === x[0]); const last = xs.length ? Math.max(...xs.map((sl) => sl[0].getTime())) : 0; const days = last ? Math.max(0, Math.floor((Date.now() - last) / 86400000)) : 9999; const xCurrent = x[5] + samplePurchases.filter((p) => p[2] === x[0] && p[1] === "Stock Restock").reduce((a, p) => a + p[3], 0) - sampleSales.filter((sl) => sl[2] === x[0]).reduce((a, sl) => a + sl[3], 0); return xCurrent > 0 && (days > daysSinceSale || (days === daysSinceSale && j <= i)); }).length : "";
+    row.getCell(26).value = { formula: "IF(OR(A"+rIdx+"=\\"\\",I"+rIdx+"<=0),\\"\\",COUNTIFS($T$5:$T$104,\\">\\"&T"+rIdx+",$I$5:$I$104,\\">0\\")+COUNTIFS($T$5:T"+rIdx+",T"+rIdx+",$I$5:I"+rIdx+",\\">0\\"))", result: slowRank };
+    row.getCell(27).value = { formula: "IF(A"+rIdx+"=\\"\\",\\"\\",IF(COUNTIFS('Purchases & Expenses'!$C$5:$C$204,A"+rIdx+",'Purchases & Expenses'!$B$5:$B$204,\\"Stock Restock\\")=0,\\"\\",MAXIFS('Purchases & Expenses'!$A$5:$A$204,'Purchases & Expenses'!$C$5:$C$204,A"+rIdx+",'Purchases & Expenses'!$B$5:$B$204,\\"Stock Restock\\")))", result: lastRestock ?? undefined };
+    row.getCell(28).value = { formula: "IF(OR(A"+rIdx+"=\\"\\",AA"+rIdx+"=\\"\\"),\\"\\",TODAY()-AA"+rIdx+")", result: lastRestock ? daysSinceRestock : "" };
+    styleDataCell(row.getCell(19), { numFmt: DATE_FMT, align: "center" });
+    styleDataCell(row.getCell(20), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(21), { numFmt: "0.00", align: "right" });
+    styleDataCell(row.getCell(22), { numFmt: INT_FMT, align: "right" });
+    styleDataCell(row.getCell(23), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(row.getCell(24), { numFmt: PCT_FMT, align: "right" });
+    styleDataCell(row.getCell(25), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(26), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(27), { numFmt: DATE_FMT, align: "center" });
+    styleDataCell(row.getCell(28), { numFmt: INT_FMT, align: "center" });
     row.getCell(16).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Daily Sales'!$I$5:$I$500,'Daily Sales'!$C$5:$C$500,A${rIdx}))`, result: skuNetSales };
     const skuRank = s ? sampleSkus.filter((x, j) => { const q = sampleSales.filter((sl) => sl[2] === x[0]).reduce((sum, sl) => sum + sl[3], 0); return q > sold || (q === sold && j < i); }).length + 1 : "";
     row.getCell(17).value = { formula: `IF(A${rIdx}="","",RANK.EQ(O${rIdx},$O$5:$O$104,0)+COUNTIF($O$5:O${rIdx},O${rIdx})-1)`, result: skuRank };
@@ -1283,7 +1314,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(row.getCell(17), { numFmt: INT_FMT, align: "center" });
     styleDataCell(row.getCell(18), { numFmt: INT_FMT, align: "center" });
   }
-  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18, 13, 15, 12, 14].forEach((w, i) => (inv.getColumn(i + 1).width = w));
+  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18, 13, 15, 12, 14, 15, 17, 18, 16, 16, 14, 12, 16, 15, 16].forEach((w, i) => (inv.getColumn(i + 1).width = w));
 
   // TAB 4: Daily Sales
   const sales = wb.addWorksheet("Daily Sales");
