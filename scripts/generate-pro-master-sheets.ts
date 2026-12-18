@@ -1325,7 +1325,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     row.getCell(11).value = s ? { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=0,"Out of Stock",IF(I${rIdx}<=J${rIdx},"Low Stock","In Stock")))`, result: statusStr } : { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=0,"Out of Stock",IF(I${rIdx}<=J${rIdx},"Low Stock","In Stock")))` };
     row.getCell(12).value = { formula: `IF(A${rIdx}="",0,I${rIdx}*D${rIdx})`, result: s ? curr * s[3] : 0 };
     row.getCell(13).value = { formula: `IF(A${rIdx}="",0,I${rIdx}*E${rIdx})`, result: s ? curr * s[4] : 0 };
-    row.getCell(14).value = { formula: `IF(A${rIdx}="","",IF(U${rIdx}>0,MAX(0,ROUNDUP(MAX(J${rIdx},U${rIdx}*30)-I${rIdx},0)),MAX(2*J${rIdx}-I${rIdx},0)))`, result: s ? Math.max(0, Math.ceil(Math.max(s[6], sampleSales.filter((sl) => sl[2] === s[0] && sl[0].getTime() >= Date.now() - 90 * 86400000).reduce((sum, sl) => sum + sl[3], 0) / 90 * 30) - curr) : "" };
+    row.getCell(14).value = { formula: `IF(A${rIdx}="","",IF(U${rIdx}>0,MAX(0,ROUNDUP(MAX(J${rIdx},U${rIdx}*30)-I${rIdx},0)),MAX(2*J${rIdx}-I${rIdx},0)))`, result: s ? Math.max(0, Math.ceil(Math.max(s[6], sampleSales.filter((sl) => sl[2] === s[0] && sl[0].getTime() >= Date.now() - 90 * 86400000).reduce((sum, sl) => sum + sl[3], 0) / 90 * 30) - curr)) : "" };
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true });
     styleDataCell(row.getCell(3), { isInput: true });
