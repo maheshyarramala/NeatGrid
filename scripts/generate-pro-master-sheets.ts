@@ -1159,6 +1159,81 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(dash.getRow(r).getCell(16), { numFmt: INR_FMT, align: "right" });
   }
 
+  styleSummaryPanelHeader(dash, 2, 8, "B", "H", 50, "Slow-Moving Stock — Review Before Reordering");
+  styleSummaryPanelHeader(dash, 10, 16, "J", "P", 50, "Most Profitable Products — Gross Profit");
+  const slowHeaders = [["B51", "Product"], ["E51", "Days Since Sale"], ["F51", "Stock"], ["G51", "Stock Cost Value"]];
+  slowHeaders.forEach(([addr, label]) => {
+    const cell = dash.getCell(addr);
+    cell.value = label;
+    cell.font = { name: "Calibri", size: 8, bold: true, color: { argb: COLORS.textMuted } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cell.border = BORDER_THIN;
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+  ["B51:D51", "G51:H51"].forEach((range) => dash.mergeCells(range));
+  const slowSamples = sampleSkus.map((sku, idx) => {
+    const salesForSku = sampleSales.filter((sale) => sale[2] === sku[0]);
+    const last = salesForSku.length ? Math.max(...salesForSku.map((sale) => sale[0].getTime())) : 0;
+    const days = last ? Math.max(0, Math.floor((Date.now() - last) / 86400000)) : 9999;
+    const received = samplePurchases.filter((p) => p[2] === sku[0] && p[1] === "Stock Restock").reduce((sum, p) => sum + p[3], 0);
+    const sold = salesForSku.reduce((sum, sale) => sum + sale[3], 0);
+    const current = sku[5] + received - sold;
+    return { sku, idx, days, current, value: current * sku[3] };
+  }).filter((item) => item.current > 0).sort((a, b) => b.days - a.days || a.idx - b.idx);
+  for (let idx = 0; idx < 5; idx++) {
+    const r = 52 + idx;
+    const sample = slowSamples[idx];
+    const rank = idx + 1;
+    dash.mergeCells("B" + r + ":D" + r);
+    dash.mergeCells("G" + r + ":H" + r);
+    dash.getCell("B" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$B$5:$B$104,MATCH(" + rank + ",'Inventory & Stock'!$Z$5:$Z$104,0)),\\"\\")", result: sample?.sku[1] ?? "" };
+    dash.getCell("E" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$T$5:$T$104,MATCH(" + rank + ",'Inventory & Stock'!$Z$5:$Z$104,0)),\\"\\")", result: sample?.days ?? "" };
+    dash.getCell("F" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$I$5:$I$104,MATCH(" + rank + ",'Inventory & Stock'!$Z$5:$Z$104,0)),\\"\\")", result: sample?.current ?? "" };
+    dash.getCell("G" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$L$5:$L$104,MATCH(" + rank + ",'Inventory & Stock'!$Z$5:$Z$104,0)),0)", result: sample?.value ?? 0 };
+    styleDataCell(dash.getCell("B" + r), { bold: true });
+    styleDataCell(dash.getCell("E" + r), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(dash.getCell("F" + r), { numFmt: INT_FMT, align: "right" });
+    styleDataCell(dash.getCell("G" + r), { numFmt: INR_FMT, align: "right", bold: true });
+    dash.getRow(r).height = 20;
+  }
+  const profitHeaders = [["J51", "Product"], ["M51", "Rank"], ["N51", "Gross Profit"], ["O51", "Margin"], ["P51", "Units"]];
+  profitHeaders.forEach(([addr, label]) => {
+    const cell = dash.getCell(addr);
+    cell.value = label;
+    cell.font = { name: "Calibri", size: 8, bold: true, color: { argb: COLORS.textMuted } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cell.border = BORDER_THIN;
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+  dash.mergeCells("J51:L51");
+  for (let idx = 0; idx < 5; idx++) {
+    const r = 52 + idx;
+    const sample = sampleSkus.map((sku, j) => {
+      const qty = sampleSales.filter((sale) => sale[2] === sku[0]).reduce((sum, sale) => sum + sale[3], 0);
+      const revenue = sampleSales.filter((sale) => sale[2] === sku[0]).reduce((sum, sale) => sum + sale[5] - sale[6], 0);
+      const profit = revenue - qty * sku[3];
+      return { sku, j, qty, revenue, profit, margin: revenue > 0 ? profit / revenue : 0 };
+    }).sort((a, b) => b.profit - a.profit || a.j - b.j)[idx];
+    const rank = idx + 1;
+    dash.mergeCells("J" + r + ":L" + r);
+    dash.getCell("J" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$B$5:$B$104,MATCH(" + rank + ",'Inventory & Stock'!$Y$5:$Y$104,0)),\\"\\")", result: sample?.sku[1] ?? "" };
+    dash.getCell("M" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$Y$5:$Y$104,MATCH(" + rank + ",'Inventory & Stock'!$Y$5:$Y$104,0)),\\"\\")", result: rank };
+    dash.getCell("N" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$W$5:$W$104,MATCH(" + rank + ",'Inventory & Stock'!$Y$5:$Y$104,0)),0)", result: sample?.profit ?? 0 };
+    dash.getCell("O" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$X$5:$X$104,MATCH(" + rank + ",'Inventory & Stock'!$Y$5:$Y$104,0)),0)", result: sample?.margin ?? 0 };
+    dash.getCell("P" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$O$5:$O$104,MATCH(" + rank + ",'Inventory & Stock'!$Y$5:$Y$104,0)),0)", result: sample?.qty ?? 0 };
+    styleDataCell(dash.getCell("J" + r), { bold: true });
+    styleDataCell(dash.getCell("M" + r), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(dash.getCell("N" + r), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getCell("O" + r), { numFmt: PCT_FMT, align: "right" });
+    styleDataCell(dash.getCell("P" + r), { numFmt: INT_FMT, align: "right" });
+    dash.getRow(r).height = 20;
+  }
+  dash.mergeCells("B57:P57");
+  dash.getCell("B57").value = "Slow-moving rank uses days since last recorded sale; days since restock is a separate reference, not FIFO batch-age valuation. Reorder suggestions target approximately 30 days of recent sales, with the existing reorder threshold as a floor.";
+  dash.getCell("B57").font = { name: "Calibri", size: 8, italic: true, color: { argb: COLORS.textMuted } };
+  dash.getCell("B57").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+  dash.getRow(57).height = 28;
+
   // TAB 2: Monthly Summary (Structured Chart Data Engine)
   const summ = wb.addWorksheet("Monthly Summary", { properties: { tabColor: { argb: COLORS.navyMid } } });
   summ.views = [{ state: "frozen", ySplit: 4 }];
