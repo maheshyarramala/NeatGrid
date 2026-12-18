@@ -5,6 +5,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 from openpyxl.chart import BarChart, DoughnutChart, LineChart, Reference
 from openpyxl.chart.label import DataLabelList
+from openpyxl.chart.series import SeriesLabel
 from openpyxl.chart.series import DataPoint
 from openpyxl.chart.shapes import GraphicalProperties
 
@@ -64,7 +65,7 @@ def add_bar(ws, title, anchor, sheet_name, cat_col, cat_start, cat_end, series_s
         values = Reference(data_ws, min_col=col, min_row=start, max_row=end)
         chart.add_data(values, titles_from_data=False)
         ser = chart.series[-1]
-        ser.tx = name
+        ser.tx = SeriesLabel(v=name)
         ser.graphicalProperties.solidFill = color
         ser.graphicalProperties.line.solidFill = color
     chart.set_categories(cats)
