@@ -644,6 +644,26 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   dash.getCell("B68").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
   dash.getRow(68).height = 30;
 
+  // One-time prepayment decision snapshot.
+  styleSummaryPanelHeader(dash, 2, 16, "B", "P", 70, "One-Time Prepayment Decision Snapshot — from One-Time Prepayment Planner");
+  [["B71", "Planned Lump Sum"], ["G71", "Interest Saved — Keep EMI"], ["L71", "Interest Saved — Lower EMI"]].forEach(([addr, label]) => {
+    const cell = dash.getCell(addr); cell.value = label;
+    cell.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cell.border = BORDER_THIN; cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+  ["B71:F71", "G71:K71", "L71:P71", "B72:F72", "G72:K72", "L72:P72"].forEach((range) => dash.mergeCells(range));
+  dash.getCell("B72").value = { formula: "SUM('One-Time Prepayment Planner'!F5:F10)", result: 0 };
+  dash.getCell("G72").value = { formula: "SUM('One-Time Prepayment Planner'!J5:J10)", result: 0 };
+  dash.getCell("L72").value = { formula: "SUM('One-Time Prepayment Planner'!K5:K10)", result: 0 };
+  ["B72", "G72", "L72"].forEach((addr) => styleDataCell(dash.getCell(addr), { numFmt: INR_FMT, align: "center", bold: true }));
+  dash.getRow(71).height = 28; dash.getRow(72).height = 26;
+  dash.mergeCells("B73:P73");
+  dash.getCell("B73").value = "Planning estimate only. The planner assumes immediate principal reduction; actual lender treatment, fees and payment date may change savings.";
+  dash.getCell("B73").font = { name: "Calibri", size: 8, italic: true, color: { argb: COLORS.textMuted } };
+  dash.getCell("B73").alignment = { wrapText: true, vertical: "middle" };
+  dash.getRow(73).height = 25;
+
   // TAB 2: Loan Portfolio & Chart Data (Clean Structured Calculation Tab)
   const port = wb.addWorksheet("Loan Portfolio", { properties: { tabColor: { argb: COLORS.navyMid } } });
   port.views = [{ state: "frozen", ySplit: 4 }];
@@ -905,7 +925,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   // TAB 5: One-Time Prepayment Planner — compares tenure reduction vs EMI reduction.
   const pre = wb.addWorksheet("One-Time Prepayment Planner", { properties: { tabColor: { argb: COLORS.teal } } });
   pre.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(pre, "One-Time Prepayment Strategy Planner", "Enter a planned lump-sum principal payment and date for each loan. Compare keeping EMI (reduce tenure) with keeping tenure (reduce EMI).", "K");
+  styleTitleBanner(pre, "One-Time Prepayment Strategy Planner", "Enter a planned lump-sum amount and date. Compare keeping EMI (reduce tenure) with keeping tenure (reduce EMI). Savings assume the lump sum reduces principal immediately; the date is a planning reference.", "K");
   styleTableHeader(pre.getRow(4), 1, 11, COLORS.navyMid);
   ["Loan Name", "Current Balance", "Rate %", "Current EMI", "Baseline Months", "One-Time Prepayment", "Planned Payment Date", "New EMI — Keep Tenure", "Months — Keep EMI", "Interest Saved — Keep EMI", "Interest Saved — Keep Tenure"].forEach((h, i) => (pre.getRow(4).getCell(i + 1).value = h));
   for (let i = 0; i < 6; i++) {
@@ -933,12 +953,12 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     pre.getCell("G" + r).value = null;
     pre.getCell("H" + r).value = { formula: 'IF(OR(A' + r + '="",B' + r + '<=F' + r + ',E' + r + '<=0),0,IF(C' + r + '=0,(B' + r + '-F' + r + ')/E' + r + ',-PMT(C' + r + '/12,E' + r + ',B' + r + '-F' + r + ')))', result: reducedEmi };
     pre.getCell("I" + r).value = { formula: 'IF(OR(A' + r + '="",B' + r + '<=F' + r + ',D' + r + '<=0),0,IF(C' + r + '=0,ROUNDUP((B' + r + '-F' + r + ')/D' + r + ',0),ROUNDUP(NPER(C' + r + '/12,-D' + r + ',B' + r + '-F' + r + '),0)))', result: tenureScenario.months };
-    pre.getCell("J" + r).value = { formula: 'IF(OR(A' + r + '="",F' + r + '<=0),0,MAX(0,\'Loan Portfolio\'!T' + loanRow + '-(I' + r + '-1)*D' + r + '-(B' + r + '-F' + r + ')*(1+C' + r + '/12)^I' + r + '+D' + r + '*(((1+C' + r + '/12)^I' + r + '-1)/(C' + r + '/12))))', result: Math.max(0, baseline.interest - tenureScenario.interest) };
-    pre.getCell("K" + r).value = { formula: 'IF(OR(A' + r + '="",F' + r + '<=0),0,MAX(0,\'Loan Portfolio\'!T' + loanRow + '-(H' + r + '*E' + r + '-(B' + r + '-F' + r + '))))', result: Math.max(0, baseline.interest - emiScenario.interest) };
+    pre.getCell("J" + r).value = { formula: \`IF(OR(A\${r}="",F\${r}<=0,F\${r}>=B\${r},I\${r}<=0,C\${r}<=0),0,MAX(0,'Loan Portfolio'!T\${loanRow}-((I\${r}-1)*D\${r}+(B\${r}-F\${r})*(1+C\${r}/12)^I\${r}-D\${r}*(((1+C\${r}/12)^I\${r}-1)/(C\${r}/12))-(B\${r}-F\${r}))))\`, result: Math.max(0, baseline.interest - tenureScenario.interest) };
+    pre.getCell("K" + r).value = { formula: \`IF(OR(A\${r}="",F\${r}<=0,F\${r}>=B\${r},E\${r}<=0,C\${r}<=0),0,MAX(0,'Loan Portfolio'!T\${loanRow}-((E\${r}-1)*H\${r}+(B\${r}-F\${r})*(1+C\${r}/12)^E\${r}-H\${r}*(((1+C\${r}/12)^E\${r}-1)/(C\${r}/12))-(B\${r}-F\${r}))))\`, result: Math.max(0, baseline.interest - emiScenario.interest) };
     for (let c = 1; c <= 11; c++) styleDataCell(pre.getRow(r).getCell(c), { numFmt: [2,4,6,8,10,11].includes(c) ? INR_FMT : c === 7 ? DATE_FMT : c === 3 ? PCT_FMT : INT_FMT, align: c === 1 ? "left" : "right", bold: [8,10,11].includes(c), isInput: [6,7].includes(c) });
   }
   pre.mergeCells("A13:K13");
-  pre.getCell("A13").value = "Decision guide: Keep EMI to shorten the loan and usually maximize interest savings. Keep tenure to lower monthly EMI and improve cash flow. Enter a lump sum only if you plan to make it; do not exceed the current balance.";
+  pre.getCell("A13").value = "Decision guide: Keep EMI to shorten the loan and usually maximize interest savings. Keep tenure to lower monthly EMI and improve cash flow. Savings assume immediate principal reduction; the date is a planning reference only. Fees and lender rules may change actual results.";
   pre.getCell("A13").font = { name: "Calibri", size: 9, italic: true, color: { argb: COLORS.textMuted } };
   pre.getCell("A13").alignment = { wrapText: true, vertical: "middle" };
   pre.getRow(13).height = 34;
