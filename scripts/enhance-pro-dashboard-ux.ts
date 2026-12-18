@@ -129,7 +129,7 @@ function addDateRangeKpiFilters(ws: ExcelJS.Worksheet, kind: "sales" | "expense"
     setFormula("J7", 'SUMIFS(\'Purchases & Expenses\'!$H$5:$H$500,\'Purchases & Expenses\'!$A$5:$A$500,">="&$C$4,\'Purchases & Expenses\'!$A$5:$A$500,"<="&$G$4)');
     setFormula("N7", "B7-J7");
     ws.getCell("F6").value = "DIGITAL SALES IN PERIOD";
-    ws.getCell("B8").value = { formula: 'COUNTIFS(\\'Daily Sales\\'!$A$5:$A$500,">="&$C$4,\\'Daily Sales\\'!$A$5:$A$500,"<="&$G$4)&" bills in period"', result: "Bills in selected period" };
+    ws.getCell("B8").value = { formula: 'COUNTIFS(\'Daily Sales\'!$A$5:$A$500,">="&$C$4,\'Daily Sales\'!$A$5:$A$500,"<="&$G$4)&" bills in period"', result: "Bills in selected period" };
     ws.getCell("J8").value = { formula: 'COUNTIFS(\'Purchases & Expenses\'!$A$5:$A$500,">="&$C$4,\'Purchases & Expenses\'!$A$5:$A$500,"<="&$G$4)&" outflow bills in period"', result: "Outflow bills in selected period" };
   } else {
     setFormula("B7", 'SUMIFS(\'Expense Log\'!$I$5:$I$500,\'Expense Log\'!$A$5:$A$500,">="&$C$4,\'Expense Log\'!$A$5:$A$500,"<="&$G$4)');
