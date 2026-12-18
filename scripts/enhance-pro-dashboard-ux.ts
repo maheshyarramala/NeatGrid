@@ -141,7 +141,7 @@ function addDateRangeKpiFilters(ws: ExcelJS.Worksheet, kind: "sales" | "expense"
 
 
 function addPortfolioInsightStrip(ws: ExcelJS.Worksheet, kind: "credit" | "loan") {
-  const startRow = 47;
+  const startRow = 50;
   ws.mergeCells(`B${startRow}:P${startRow + 1}`);
   const cell = ws.getCell(`B${startRow}`);
   if (kind === "credit") {
