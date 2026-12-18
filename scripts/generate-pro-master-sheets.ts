@@ -1322,24 +1322,37 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     cc.border = BORDER_THIN;
     cc.alignment = { vertical: "middle", horizontal: c <= 4 ? "left" : c === 8 ? "center" : "right" };
   }
-  sampleCust.forEach((custRow, idx) => {
-    const r = 42 + idx;
-    const srcR = 5 + idx;
-    dash.getRow(r).height = 20;
-    const cred = sampleInvoices.filter((iv) => iv[1] === custRow[0]).reduce((a, b) => a + b[4], 0);
+  const sampleCustomerBalances = sampleCust.map((custRow, idx) => {
+    const credit = sampleInvoices.filter((iv) => iv[1] === custRow[0]).reduce((a, b) => a + b[4], 0);
     const paid = sampleCollections.filter((col) => col[3] === custRow[0]).reduce((a, b) => a + b[5], 0);
-    const bal = cred - paid;
-    const st = bal <= 0 ? "Settled" : "Due";
+    const balance = credit - paid;
+    return { custRow, idx, credit, paid, balance, status: balance <= 0 ? "Settled" : "Due" };
+  }).filter((item) => item.balance > 0).sort((a, b) => b.balance - a.balance || a.idx - b.idx);
+  for (let idx = 0; idx < 5; idx++) {
+    const r = 42 + idx;
+    const sample = sampleCustomerBalances[idx];
+    const rank = idx + 1;
+    dash.getRow(r).height = 20;
     dash.mergeCells(`B${r}:D${r}`);
-    dash.getRow(r).getCell(2).value = { formula: `'Customer Directory'!B${srcR}`, result: custRow[1] };
-    dash.getRow(r).getCell(5).value = { formula: `'Customer Directory'!E${srcR}`, result: custRow[4] };
-    dash.getRow(r).getCell(6).value = { formula: `'Customer Directory'!G${srcR}`, result: paid };
-    dash.getRow(r).getCell(7).value = { formula: `'Customer Directory'!H${srcR}`, result: bal };
-    const limitExceeded = custRow[4] > 0 && bal > custRow[4];
-    const riskStatus = limitExceeded ? "OVER LIMIT" : st;
+    dash.getRow(r).getCell(2).value = {
+      formula: `IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(ROWS($B$42:B${r}),'Customer Directory'!$L$5:$L$124,0)),"—")`,
+      result: sample?.custRow[1] ?? "—",
+    };
+    dash.getRow(r).getCell(5).value = {
+      formula: `IFERROR(INDEX('Customer Directory'!$E$5:$E$124,MATCH(ROWS($B$42:B${r}),'Customer Directory'!$L$5:$L$124,0)),"")`,
+      result: sample?.custRow[4] ?? "",
+    };
+    dash.getRow(r).getCell(6).value = {
+      formula: `IFERROR(INDEX('Customer Directory'!$G$5:$G$124,MATCH(ROWS($B$42:B${r}),'Customer Directory'!$L$5:$L$124,0)),"")`,
+      result: sample?.paid ?? "",
+    };
+    dash.getRow(r).getCell(7).value = {
+      formula: `IFERROR(INDEX('Customer Directory'!$H$5:$H$124,MATCH(ROWS($B$42:B${r}),'Customer Directory'!$L$5:$L$124,0)),"")`,
+      result: sample?.balance ?? "",
+    };
     dash.getRow(r).getCell(8).value = {
-      formula: `IF('Customer Directory'!K${srcR}="OVER LIMIT","OVER LIMIT",'Customer Directory'!J${srcR})`,
-      result: riskStatus,
+      formula: `IFERROR(IF(INDEX('Customer Directory'!$K$5:$K$124,MATCH(ROWS($B$42:B${r}),'Customer Directory'!$L$5:$L$124,0))="OVER LIMIT","OVER LIMIT",INDEX('Customer Directory'!$J$5:$J$124,MATCH(ROWS($B$42:B${r}),'Customer Directory'!$L$5:$L$124,0))),"—")`,
+      result: sample ? (sample.custRow[4] > 0 && sample.balance > sample.custRow[4] ? "OVER LIMIT" : sample.status) : "—",
     };
     styleDataCell(dash.getRow(r).getCell(2), { bold: true });
     styleDataCell(dash.getRow(r).getCell(3), {});
@@ -1347,13 +1360,14 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     styleDataCell(dash.getRow(r).getCell(5), { numFmt: INR_FMT, align: "right" });
     styleDataCell(dash.getRow(r).getCell(6), { numFmt: INR_FMT, align: "right" });
     styleDataCell(dash.getRow(r).getCell(7), { numFmt: INR_FMT, align: "right", bold: true });
+    const isOverLimit = !!sample && sample.custRow[4] > 0 && sample.balance > sample.custRow[4];
     styleDataCell(dash.getRow(r).getCell(8), {
       align: "center",
       bold: true,
-      bg: limitExceeded ? COLORS.redSoft : bal <= 0 ? COLORS.greenSoft : COLORS.amberSoft,
-      textColor: limitExceeded ? COLORS.redText : bal <= 0 ? COLORS.greenText : COLORS.amberText,
+      bg: isOverLimit ? COLORS.redSoft : sample ? COLORS.amberSoft : COLORS.slateSoft,
+      textColor: isOverLimit ? COLORS.redText : sample ? COLORS.amberText : COLORS.textMuted,
     });
-  });
+  }
 
   styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "Overdue Aging Bucket Breakdown");
   dash.getRow(41).height = 20;
@@ -1442,8 +1456,8 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   const cust = wb.addWorksheet("Customer Directory");
   cust.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(cust, "Customer Directory & Credit Limits", "Balances & overdue flags calculate live from Credit Ledger & Collection History.", "K");
-  styleTableHeader(cust.getRow(4), 1, 11, COLORS.navyMid);
-  ["Customer ID", "Customer Name", "Phone", "City", "Credit Limit", "Total Credit", "Total Paid", "Outstanding", "Overdue Bal", "Status", "Limit Check"].forEach(
+  styleTableHeader(cust.getRow(4), 1, 12, COLORS.navyMid);
+  ["Customer ID", "Customer Name", "Phone", "City", "Credit Limit", "Total Credit", "Total Paid", "Outstanding", "Overdue Bal", "Status", "Limit Check", "Outstanding Rank"].forEach(
     (h, i) => (cust.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 120; i++) {
@@ -1466,6 +1480,12 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     row.getCell(9).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Credit Ledger'!$H$5:$H$500,'Credit Ledger'!$B$5:$B$500,A${rIdx},'Credit Ledger'!$I$5:$I$500,">0"))`, result: Math.max(0, cred - paid) };
     row.getCell(10).value = c ? { formula: `IF(A${rIdx}="","",IF(H${rIdx}<=0,"Settled",IF(I${rIdx}>0,"Overdue","Due")))`, result: cred - paid <= 0 ? "Settled" : "Due" } : { formula: `IF(A${rIdx}="","",IF(H${rIdx}<=0,"Settled",IF(I${rIdx}>0,"Overdue","Due")))` };
     row.getCell(11).value = c ? { formula: `IF(A${rIdx}="","",IF(AND(E${rIdx}>0,H${rIdx}>E${rIdx}),"OVER LIMIT","OK"))`, result: cred - paid > c[4] ? "OVER LIMIT" : "OK" } : { formula: `IF(A${rIdx}="","",IF(AND(E${rIdx}>0,H${rIdx}>E${rIdx}),"OVER LIMIT","OK"))` };
+    const outstandingRank = c && cred - paid > 0 ? sampleCust.filter((other, j) => {
+      const otherCredit = sampleInvoices.filter((iv) => iv[1] === other[0]).reduce((a, b) => a + b[4], 0);
+      const otherPaid = sampleCollections.filter((col) => col[3] === other[0]).reduce((a, b) => a + b[5], 0);
+      return otherCredit - otherPaid > cred - paid || (otherCredit - otherPaid === cred - paid && j <= i);
+    }).length : "";
+    row.getCell(12).value = { formula: `IF(OR(A${rIdx}="",H${rIdx}<=0),"",COUNTIFS($H$5:$H$124,">"&H${rIdx},$A$5:$A$124,"<>")+COUNTIFS($H$5:H${rIdx},H${rIdx},$A$5:A${rIdx},"<>"))`, result: outstandingRank };
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true });
     styleDataCell(row.getCell(3), { isInput: true, align: "center" });
@@ -1477,8 +1497,9 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { align: "center", bold: true });
     styleDataCell(row.getCell(11), { align: "center", bold: true });
+    styleDataCell(row.getCell(12), { numFmt: INT_FMT, align: "center" });
   }
-  [13, 24, 15, 17, 14, 14, 14, 14, 14, 14, 14].forEach((w, i) => (cust.getColumn(i + 1).width = w));
+  [13, 24, 15, 17, 14, 14, 14, 14, 14, 14, 14, 14].forEach((w, i) => (cust.getColumn(i + 1).width = w));
 
   // TAB 4: Credit Ledger
   const ledger = wb.addWorksheet("Credit Ledger");
