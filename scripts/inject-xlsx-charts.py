@@ -79,7 +79,7 @@ def add_chart_data_caches(chart_xml: str, sheet_values: dict[str, dict[str, str]
     ET.register_namespace("r", NS_DOC_REL)
     root = ET.fromstring(chart_xml)
     ns = {"c": NS_CHART}
-    range_pattern = re.compile(r"^'((?:[^']|'')+)'!\\$?([A-Z]{1,3})\\$?(\\d+):\\$?([A-Z]{1,3})\\$?(\\d+)$|^([^!]+)!\\$?([A-Z]{1,3})\\$?(\\d+):\\$?([A-Z]{1,3})\\$?(\\d+)$")
+    range_pattern = re.compile(r"^'((?:[^']|'')+)'!\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)$|^([^!]+)!\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)$")
 
     for ref_node in root.findall(".//c:strRef", ns) + root.findall(".//c:numRef", ns):
         formula_node = ref_node.find("c:f", ns)
