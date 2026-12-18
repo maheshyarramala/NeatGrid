@@ -479,7 +479,6 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     const s = ranked?.loan ?? ["", "", 0, 0, 0, 0];
     const paidSum = ranked?.paid ?? 0;
     const prinSum = s[2] - (ranked?.remaining ?? 0);
-    const srcR = ranked ? sampleLoans.findIndex((loan) => loan[0] === s[0]) + 5 : 5;
 
     dash.mergeCells(`B${r}:C${r}`);
     dash.mergeCells(`E${r}:F${r}`);
