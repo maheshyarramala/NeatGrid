@@ -1351,9 +1351,9 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     const grossMargin = skuNetSales > 0 ? grossProfit / skuNetSales : 0;
     const lastRestock = s ? samplePurchases.filter((p) => p[2] === s[0] && p[1] === "Stock Restock").map((p) => p[0]).sort((a, b) => b.getTime() - a.getTime())[0] ?? null : null;
     const daysSinceRestock = lastRestock ? Math.max(0, Math.floor((Date.now() - lastRestock.getTime()) / 86400000)) : 0;
-    row.getCell(19).value = { formula: "IF(A"+rIdx+"=\"\",\"\",IF(COUNTIFS('Daily Sales'!$C$5:$C$204,A"+rIdx+")=0,\"\",MAXIFS('Daily Sales'!$A$5:$A$204,'Daily Sales'!$C$5:$C$204,A"+rIdx+")))", result: lastSale ?? undefined };
-    row.getCell(20).value = { formula: "IF(A"+rIdx+"=\"\",\"\",IF(S"+rIdx+"=\"\",9999,TODAY()-S"+rIdx+"))", result: daysSinceSale };
-    row.getCell(21).value = { formula: "IF(A"+rIdx+"=\"\",0,SUMIFS('Daily Sales'!$E$5:$E$204,'Daily Sales'!$C$5:$C$204,A"+rIdx+",'Daily Sales'!$A$5:$A$204,\">=\"&TODAY()-90)/90)", result: avgDaily90 };
+    row.getCell(19).value = { formula: "IF(A"+rIdx+"=\"\",\"\",IF(COUNTIFS('Daily Sales'!$C$5:$C$204,A"+rIdx+",'Daily Sales'!$A$5:$A$204,\">0\")=0,\"\",MAXIFS('Daily Sales'!$A$5:$A$204,'Daily Sales'!$C$5:$C$204,A"+rIdx+")))", result: lastSale ?? undefined };
+    row.getCell(20).value = { formula: "IF(A"+rIdx+"=\"\",\"\",IF(S"+rIdx+"=\"\",9999,MAX(0,TODAY()-S"+rIdx+")))", result: daysSinceSale };
+    row.getCell(21).value = { formula: "IF(A"+rIdx+"=\"\",0,SUMIFS('Daily Sales'!$E$5:$E$204,'Daily Sales'!$C$5:$C$204,A"+rIdx+",'Daily Sales'!$A$5:$A$204,\">=\"&TODAY()-90,'Daily Sales'!$A$5:$A$204,\"<=\"&TODAY())/90)", result: avgDaily90 };
     row.getCell(22).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",I"+rIdx+"/U"+rIdx+")", result: stockCover };
     row.getCell(23).value = { formula: "IF(A"+rIdx+"=\"\",0,P"+rIdx+"-O"+rIdx+"*D"+rIdx+")", result: grossProfit };
     row.getCell(24).value = { formula: "IFERROR(W"+rIdx+"/P"+rIdx+",0)", result: grossMargin };
@@ -1362,7 +1362,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     const slowRank = s && curr > 0 ? sampleSkus.filter((x, j) => { const xs = sampleSales.filter((sl) => sl[2] === x[0]); const last = xs.length ? Math.max(...xs.map((sl) => sl[0].getTime())) : 0; const days = last ? Math.max(0, Math.floor((Date.now() - last) / 86400000)) : 9999; const xCurrent = x[5] + samplePurchases.filter((p) => p[2] === x[0] && p[1] === "Stock Restock").reduce((a, p) => a + p[3], 0) - sampleSales.filter((sl) => sl[2] === x[0]).reduce((a, sl) => a + sl[3], 0); return xCurrent > 0 && (days > daysSinceSale || (days === daysSinceSale && j <= i)); }).length : "";
     row.getCell(26).value = { formula: "IF(OR(A"+rIdx+"=\"\",I"+rIdx+"<=0),\"\",COUNTIFS($T$5:$T$104,\">\"&T"+rIdx+",$I$5:$I$104,\">0\")+COUNTIFS($T$5:T"+rIdx+",T"+rIdx+",$I$5:I"+rIdx+",\">0\"))", result: slowRank };
     row.getCell(27).value = { formula: "IF(A"+rIdx+"=\"\",\"\",IF(COUNTIFS('Purchases & Expenses'!$C$5:$C$204,A"+rIdx+",'Purchases & Expenses'!$B$5:$B$204,\"Stock Restock\")=0,\"\",MAXIFS('Purchases & Expenses'!$A$5:$A$204,'Purchases & Expenses'!$C$5:$C$204,A"+rIdx+",'Purchases & Expenses'!$B$5:$B$204,\"Stock Restock\")))", result: lastRestock ?? undefined };
-    row.getCell(28).value = { formula: "IF(OR(A"+rIdx+"=\"\",AA"+rIdx+"=\"\"),\"\",TODAY()-AA"+rIdx+")", result: lastRestock ? daysSinceRestock : "" };
+    row.getCell(28).value = { formula: "IF(OR(A"+rIdx+"=\"\",AA"+rIdx+"=\"\"),\"\",MAX(0,TODAY()-AA"+rIdx+"))", result: lastRestock ? daysSinceRestock : "" };
     styleDataCell(row.getCell(19), { numFmt: DATE_FMT, align: "center" });
     styleDataCell(row.getCell(20), { numFmt: INT_FMT, align: "center" });
     styleDataCell(row.getCell(21), { numFmt: "0.00", align: "right" });
@@ -1476,7 +1476,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     ["1. Add SKUs", "Edit Inventory & Stock with your products, unit cost, selling price, and reorder thresholds."],
     ["2. Log Sales & Payment Mode", "Enter daily sales on Daily Sales choosing Cash, UPI, Card, or Bank Transfer."],
     ["3. Log Restocks & Expenses", "Enter Stock Restock or Shop Expense rows on Purchases & Expenses."],
-    ["4. Executive Dashboard", "Inspect all 4 live charts, KPI cards, and SKU health on the Dashboard tab."],
+    ["4. Executive Dashboard", "Review KPI cards, four charts, low-stock alerts, top sellers, slow-moving stock, product profitability and reorder suggestions on the Dashboard tab."],
   ]);
 
   await wb.xlsx.writeFile(path.join(OUTPUT_DIR, "pro-daily-sales-stock-tracker.xlsx"));
