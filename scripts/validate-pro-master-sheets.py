@@ -38,8 +38,9 @@ def validate_relationship_targets(archive, names):
         if rel_path == "_rels/.rels":
             source_dir = ""
         else:
-            folder, rel_name = posixpath.split(rel_path)
-            source_dir = posixpath.dirname(posixpath.join(folder, rel_name[:-5]))
+            folder, _ = posixpath.split(rel_path)
+            # A .rels file lives in a sibling _rels directory beside its source part.
+            source_dir = posixpath.dirname(folder)
         for rel in relationship_map(archive, rel_path).values():
             if rel.get("TargetMode") == "External":
                 continue
