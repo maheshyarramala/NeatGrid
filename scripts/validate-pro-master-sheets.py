@@ -91,8 +91,8 @@ def validate_chart_chain(archive, names, worksheet_paths):
                 if not series_nodes:
                     raise AssertionError(f"{chart_path}: chart contains no data series")
                 for series in series_nodes:
-                    cat_formula = series.find(".//c:cat/c:strRef/c:f", NS)
-                    val_formula = series.find(".//c:val/c:numRef/c:f", NS)
+                    cat_formula = series.find(".//c:cat/*/c:f", NS)
+                    val_formula = series.find(".//c:val/*/c:f", NS)
                     if cat_formula is None or not cat_formula.text:
                         raise AssertionError(f"{chart_path}: series is missing category range")
                     if val_formula is None or not val_formula.text:
