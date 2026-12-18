@@ -461,7 +461,8 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
       cc.alignment = { vertical: "middle", horizontal: c <= 3 ? "left" : "right" };
     }
   });
-  for (let i = 0; i < 4; i++) {
+  // Show all six supported loan slots in the executive snapshot, not only the first four.
+  for (let i = 0; i < 6; i++) {
     const r = 42 + i;
     const srcR = 5 + i;
     dash.getRow(r).height = 20;
