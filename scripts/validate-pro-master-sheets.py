@@ -32,6 +32,13 @@ def relationship_map(archive, rel_path):
     root = read_xml(archive, rel_path)
     return {item.attrib["Id"]: item.attrib for item in root.findall("rel:Relationship", NS)}
 
+def resolve_target(source_part, target):
+    # OOXML relationship targets beginning with '/' are package-root paths.
+    # Relative targets resolve from the directory containing the source part.
+    if target.startswith("/"):
+        return posixpath.normpath(target.lstrip("/"))
+    return posixpath.normpath(posixpath.join(posixpath.dirname(source_part), target))
+
 def validate_relationship_targets(archive, names):
     checked = 0
     for rel_path in (n for n in names if n.endswith(".rels")):
@@ -63,7 +70,7 @@ def validate_chart_chain(archive, names, worksheet_paths):
             rel = rels.get(drawing.attrib.get(f"{{{NS['r']}}}id"))
             if not rel or not rel["Type"].endswith("/drawing"):
                 raise AssertionError(f"{sheet_path}: drawing relationship is missing or invalid")
-            drawing_path = posixpath.normpath(posixpath.join(posixpath.dirname(sheet_path), rel["Target"]))
+            drawing_path = resolve_target(sheet_path, rel["Target"])
             drawing_root = read_xml(archive, drawing_path)
             drawing_rel_path = posixpath.join(posixpath.dirname(drawing_path), "_rels", posixpath.basename(drawing_path) + ".rels")
             drawing_rels = relationship_map(archive, drawing_rel_path)
@@ -75,7 +82,7 @@ def validate_chart_chain(archive, names, worksheet_paths):
                 chart_rel = drawing_rels.get(chart.attrib.get(f"{{{NS['r']}}}id"))
                 if not chart_rel or not chart_rel["Type"].endswith("/chart"):
                     raise AssertionError(f"{drawing_path}: chart relationship is missing or invalid")
-                chart_path = posixpath.normpath(posixpath.join(posixpath.dirname(drawing_path), chart_rel["Target"]))
+                chart_path = resolve_target(drawing_path, chart_rel["Target"])
                 chart_root = read_xml(archive, chart_path)
                 # Validate actual chart series references. Native charts produced by
                 # openpyxl use standards-compliant formula references; Excel and
@@ -122,7 +129,7 @@ def validate(name, expected):
             rel = workbook_rels.get(sheet.attrib.get(f"{{{NS['r']}}}id"))
             if not rel or not rel["Type"].endswith("/worksheet"):
                 raise AssertionError(f"{name}: invalid worksheet relationship for {sheet.attrib['name']}")
-            worksheet_paths.append(posixpath.normpath(posixpath.join("xl", rel["Target"])))
+            worksheet_paths.append(resolve_target("xl/workbook.xml", rel["Target"]))
 
         formula_count = 0
         validation_count = 0
