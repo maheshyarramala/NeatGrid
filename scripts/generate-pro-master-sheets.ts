@@ -1654,7 +1654,7 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
 
   // TAB 1: Executive Visual Dashboard
   const dash = wb.addWorksheet("Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  paintDashboardCanvas(dash, 59);
+  paintDashboardCanvas(dash, 62);
   styleDashBanner(
     dash,
     "Business Expense, Budget Control & Input GST Dashboard",
@@ -1694,7 +1694,7 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   styleChartCardFrame(dash, 2, 8, "B", "H", 10, 23, "Monthly Budget vs. Actual Spend by Category");
   styleChartCardFrame(dash, 10, 16, "J", "P", 10, 23, "Expense Breakdown Share by Category");
   styleChartCardFrame(dash, 2, 8, "B", "H", 25, 38, "How We Paid — Outflow by Payment Account");
-  styleChartCardFrame(dash, 10, 16, "J", "P", 25, 38, "Monthly Spend & Input GST Trend (Oct–Dec 2026)");
+  styleChartCardFrame(dash, 10, 16, "J", "P", 25, 38, "Monthly Spend & Input GST Trend (FY 2026–27)");
 
   // Bottom Executive Panels (Rows 40..47)
   styleSummaryPanelHeader(dash, 2, 8, "B", "H", 40, "Top Expense Categories & Budget Status");
@@ -1822,27 +1822,33 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right", bold: true });
   });
 
-  // Monthly Trend Oct-Dec 2026 (G12:J15)
-  styleTableHeader(bgSum.getRow(12), 7, 10, COLORS.teal);
-  ["Month Start", "Month", "Total Spend", "Input GST"].forEach((h, i) => (bgSum.getRow(12).getCell(7 + i).value = h));
-  for (let m = 0; m < 3; m++) {
+  // Full FY 2026–27 monthly trend with month-over-month movement.
+  styleTableHeader(bgSum.getRow(12), 7, 11, COLORS.teal);
+  ["Month Start", "Month", "Total Spend", "Input GST", "MoM Change"].forEach((h, i) => (bgSum.getRow(12).getCell(7 + i).value = h));
+  const fyMonths = Array.from({ length: 12 }, (_, m) => new Date(Date.UTC(2026, 3 + m, 1)));
+  const monthlySpendValues: number[] = [];
+  for (let m = 0; m < 12; m++) {
     const rIdx = 13 + m;
     const row = bgSum.getRow(rIdx);
     row.height = 21;
-    const dt = new Date(Date.UTC(2026, 9 + m, 1));
-    const mItems = sampleExp.filter((e) => e[0].getUTCMonth() === 9 + m);
+    const dt = fyMonths[m];
+    const mItems = sampleExp.filter((e) => e[0].getUTCFullYear() === dt.getUTCFullYear() && e[0].getUTCMonth() === dt.getUTCMonth());
     const sp = mItems.reduce((a, b) => a + b[5] * (1 + b[6]), 0);
     const gst = mItems.reduce((a, b) => a + b[5] * b[6], 0);
+    monthlySpendValues.push(sp);
     row.getCell(7).value = dt;
     row.getCell(8).value = { formula: `TEXT(G${rIdx},"mmm yyyy")`, result: dt.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) };
     row.getCell(9).value = { formula: `SUMIFS('Expense Log'!$I$5:$I$500,'Expense Log'!$A$5:$A$500,">="&G${rIdx},'Expense Log'!$A$5:$A$500,"<="&EOMONTH(G${rIdx},0))`, result: sp };
     row.getCell(10).value = { formula: `SUMIFS('Expense Log'!$H$5:$H$500,'Expense Log'!$A$5:$A$500,">="&G${rIdx},'Expense Log'!$A$5:$A$500,"<="&EOMONTH(G${rIdx},0))`, result: gst };
+    const mom = m === 0 ? "" : monthlySpendValues[m - 1] > 0 ? sp / monthlySpendValues[m - 1] - 1 : "";
+    row.getCell(11).value = { formula: m === 0 ? `IF(I${rIdx}=0,"",0)` : `IFERROR(IF(I${rIdx-1}=0,"",I${rIdx}/I${rIdx-1}-1),"")`, result: mom };
     styleDataCell(row.getCell(7), { numFmt: DATE_FMT, align: "center" });
     styleDataCell(row.getCell(8), { bold: true, align: "center" });
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(row.getCell(11), { numFmt: PCT_FMT, align: "right" });
   }
-  [24, 16, 15, 14, 11, 14, 12, 18, 13, 15, 12].forEach((w, i) => (bgSum.getColumn(i + 1).width = w));
+  [24, 16, 15, 14, 11, 14, 12, 18, 13, 15, 12, 14].forEach((w, i) => (bgSum.getColumn(i + 1).width = w));
 
   // TAB 3: Expense Log
   const log = wb.addWorksheet("Expense Log");
@@ -1944,6 +1950,22 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   dash.getCell("B58").alignment = { vertical: "middle", horizontal: "left", indent: 1 };
   dash.getCell("B58").border = BORDER_THIN;
   dash.getRow(58).height = 24;
+
+  styleSummaryPanelHeader(dash, 2, 16, "B", "P", 60, "Budget vs Actual — Executive Performance");
+  dash.mergeCells("B61:P61");
+  const overBudgetCount = cats.filter(([name, budget]) => sampleExp.filter((e) => e[3] === name).reduce((a, e) => a + e[5] * (1 + e[6]), 0) > budget).length;
+  const nearLimitCount = cats.filter(([name, budget]) => { const actual = sampleExp.filter((e) => e[3] === name).reduce((a, e) => a + e[5] * (1 + e[6]), 0); return actual > 0.85 * budget && actual <= budget; }).length;
+  const peakMonthIdx = monthlySpendValues.indexOf(Math.max(...monthlySpendValues));
+  const peakMonthLabel = fyMonths[peakMonthIdx].toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  dash.getCell("B61").value = {
+    formula: `"Logged spend: "&TEXT(SUM('Expense Log'!$I$5:$I$500),"₹#,##0")&"  |  Budget cap: "&TEXT(SUM('Budget & GST Summary'!$B$5:$B$13),"₹#,##0")&"  |  Variance: "&TEXT(SUM('Budget & GST Summary'!$B$5:$B$13)-SUM('Expense Log'!$I$5:$I$500),"₹#,##0")&"  |  Over budget: "&COUNTIF('Budget & GST Summary'!$F$5:$F$13,"Over Budget")&" categories  |  Near limit: "&COUNTIF('Budget & GST Summary'!$F$5:$F$13,"Near Limit")&"  |  Highest spend month: "&INDEX('Budget & GST Summary'!$H$13:$H$24,MATCH(MAX('Budget & GST Summary'!$I$13:$I$24),'Budget & GST Summary'!$I$13:$I$24,0))`,
+    result: `Logged spend: ₹${totalSpend.toLocaleString("en-IN")}  |  Budget cap: ₹${budgetTotal.toLocaleString("en-IN")}  |  Variance: ₹${(budgetTotal-totalSpend).toLocaleString("en-IN")}  |  Over budget: ${overBudgetCount} categories  |  Near limit: ${nearLimitCount}  |  Highest spend month: ${peakMonthLabel}`
+  };
+  dash.getCell("B61").font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.navy } };
+  dash.getCell("B61").fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.indigoSoft } };
+  dash.getCell("B61").alignment = { vertical: "middle", horizontal: "left", wrapText: true, indent: 1 };
+  dash.getCell("B61").border = BORDER_THIN;
+  dash.getRow(61).height = 30;
 
   addInstructionsSheet(wb, "Pro Business Expense & GST Tracker", [
     ["1. Set Category Budgets", "Adjust Monthly Budget targets on the Budget & GST Summary tab."],
