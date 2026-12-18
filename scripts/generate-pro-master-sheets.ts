@@ -584,9 +584,9 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     dash.mergeCells("G" + r + ":I" + r);
     dash.mergeCells("J" + r + ":L" + r);
     dash.mergeCells("M" + r + ":P" + r);
-    dash.getCell("B" + r).value = { formula: "IF('Loan Portfolio'!A" + src + "=\"\",\"\",'Loan Portfolio'!A" + src + "&\" · \"&'Loan Portfolio'!B" + src + ")", result: loan ? loan[0] + " · " + loan[1] : "" };
+    dash.getCell("B" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.customer[1] : "" };
     dash.getCell("G" + r).value = { formula: "IF('Loan Portfolio'!O" + src + "=0,\"\",'Loan Portfolio'!O" + src + ")", result: due };
-    dash.getCell("J" + r).value = { formula: "IF('Loan Portfolio'!A" + src + "=\"\",0,'Loan Portfolio'!F" + src + ")", result: loan ? Math.round((loan[2] * (loan[3] / 12) * Math.pow(1 + loan[3] / 12, loan[4])) / (Math.pow(1 + loan[3] / 12, loan[4]) - 1)) : 0 };
+    dash.getCell("J" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ",\"\",INDEX('Collection History'!$B$5:$B$500," + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[1] ?? "" };
     dash.getCell("M" + r).value = { formula: "IF('Loan Portfolio'!A" + src + "=\"\",\"\",'Loan Portfolio'!P" + src + ")", result: loan ? "On Track" : "" };
     styleDataCell(dash.getCell("B" + r), { bold: true });
     styleDataCell(dash.getCell("G" + r), { numFmt: DATE_FMT, align: "center" });
@@ -1536,7 +1536,7 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   ["Not Due", "1-30 Days", "31-60 Days", "60+ Days"].forEach((b, idx) => {
     const r = 42 + idx;
     const srcR = 11 + idx;
-    const est = b === "60+ Days" ? 8500 : b === "31-60 Days" ? 15000 : b === "Not Due" ? 17000 : 0;
+    const est = sampleInvoices.reduce((sum, iv) => { const paid = sampleCollections.filter((col) => col[2] === iv[0]).reduce((a, col) => a + col[5], 0); const balance = Math.max(0, iv[4] - paid); const days = balance > 0 && iv[3] < new Date() ? Math.floor((Date.now() - iv[3].getTime()) / 86400000) : 0; const bucket = balance <= 0 ? "Settled" : days === 0 ? "Not Due" : days <= 30 ? "1-30 Days" : days <= 60 ? "31-60 Days" : "60+ Days"; return sum + (bucket === b ? balance : 0); }, 0);
     dash.getRow(r).height = 20;
     dash.mergeCells(`J${r}:L${r}`);
     dash.mergeCells(`N${r}:O${r}`);
@@ -1587,9 +1587,9 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     dash.mergeCells("F" + r + ":G" + r);
     const rank = i + 1;
     dash.getCell("B" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$B$5:$B$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? sample.customer[1] : "" };
-    dash.getCell("E" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$M$5:$M$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? sample.maxDays : "" };
-    dash.getCell("F" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$I$5:$I$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? sample.overdue : "" };
-    dash.getCell("H" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$P$5:$P$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? (sample.score >= 60 ? "Urgent" : sample.score >= 30 ? "Call Soon" : "Reminder") : "" };
+    dash.getCell("E" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$M$5:$M$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.maxDays : "" };
+    dash.getCell("F" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$I$5:$I$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.overdue : "" };
+    dash.getCell("H" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$P$5:$P$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? (sample.score >= 60 ? "Urgent" : sample.score >= 30 ? "Call Soon" : "Reminder") : "" };
     styleDataCell(dash.getCell("B" + r), { bold: true });
     styleDataCell(dash.getCell("E" + r), { numFmt: INT_FMT, align: "center" });
     styleDataCell(dash.getCell("F" + r), { numFmt: INR_FMT, align: "right", bold: true });
@@ -1614,8 +1614,8 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     dash.mergeCells("L" + r + ":M" + r);
     dash.mergeCells("O" + r + ":P" + r);
     dash.getCell("J" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ', "",INDEX(\\'Collection History\\'!$B$5:$B$500,' + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[1] ?? "" };
-    dash.getCell("L" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(INDEX('Collection History'!$D$5:$D$500," + idx + "),'Customer Directory'!$A$5:$A$124,0)),\\"\\")", result: sampleCust.find((c) => c[0] === sampleCollections[sampleCollections.length - offset]?.[3])?.[1] ?? "" };
-    dash.getCell("N" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ', "",INDEX(\\'Collection History\\'!$E$5:$E$500,' + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[4] ?? "" };
+    dash.getCell("L" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(INDEX('Collection History'!$D$5:$D$500," + idx + "),'Customer Directory'!$A$5:$A$124,0)),\"\")", result: sampleCust.find((c) => c[0] === sampleCollections[sampleCollections.length - offset]?.[3])?.[1] ?? "" };
+    dash.getCell("N" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ",\"\",INDEX('Collection History'!$E$5:$E$500," + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[4] ?? "" };
     dash.getCell("O" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ",0,INDEX('Collection History'!$F$5:$F$500," + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[5] ?? 0 };
     styleDataCell(dash.getCell("J" + r), { numFmt: DATE_FMT, align: "center" });
     styleDataCell(dash.getCell("L" + r), { bold: true });
