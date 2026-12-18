@@ -1735,7 +1735,7 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   // Priority follow-up queue and recent collection activity.
   styleSummaryPanelHeader(dash, 2, 8, "B", "H", 50, "Priority Collection Follow-up Queue");
   styleSummaryPanelHeader(dash, 10, 16, "J", "P", 50, "Recent Collection Activity");
-  const followHeaders = [["B51", "Customer"], ["E51", "Days Late"], ["F51", "Overdue"], ["H51", "Priority"]];
+  const followHeaders = [["B51", "Customer"], ["D51", "Risk"], ["E51", "Days Late"], ["F51", "Overdue"], ["G51", "Next Follow-up"], ["H51", "Follow-up Status"]];
   followHeaders.forEach(([addr, label]) => {
     const cell = dash.getCell(addr);
     cell.value = label;
@@ -1744,7 +1744,7 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     cell.border = BORDER_THIN;
     cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
   });
-  ["B51:D51", "F51:G51"].forEach((range) => dash.mergeCells(range));
+  ["B51:C51"].forEach((range) => dash.mergeCells(range));
   const followSamples = sampleCust.map((customer) => {
     const invoices = sampleInvoices.filter((iv) => iv[1] === customer[0]);
     const maxDays = Math.max(0, ...invoices.map((iv) => {
@@ -1762,16 +1762,19 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   for (let i = 0; i < 5; i++) {
     const r = 52 + i;
     const sample = followSamples[i];
-    dash.mergeCells("B" + r + ":D" + r);
-    dash.mergeCells("F" + r + ":G" + r);
+    dash.mergeCells("B" + r + ":C" + r);
     const rank = i + 1;
     dash.getCell("B" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.customer[1] : "" };
+    dash.getCell("D" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$O$5:$O$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? (sample.score >= 60 ? "High" : sample.score >= 30 ? "Medium" : "Low") : "" };
     dash.getCell("E" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$M$5:$M$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.maxDays : "" };
     dash.getCell("F" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$I$5:$I$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.overdue : "" };
-    dash.getCell("H" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$P$5:$P$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? (sample.score >= 60 ? "Urgent" : sample.score >= 30 ? "Call Soon" : "Reminder") : "" };
+    dash.getCell("G" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$R$5:$R$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: "" };
+    dash.getCell("H" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$S$5:$S$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? (sample.maxDays > 0 ? "Pending" : "Not Required") : "" };
     styleDataCell(dash.getCell("B" + r), { bold: true });
+    styleDataCell(dash.getCell("D" + r), { align: "center", bold: true });
     styleDataCell(dash.getCell("E" + r), { numFmt: INT_FMT, align: "center" });
     styleDataCell(dash.getCell("F" + r), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getCell("G" + r), { numFmt: DATE_FMT, align: "center" });
     styleDataCell(dash.getCell("H" + r), { align: "center", bold: true });
     dash.getRow(r).height = 20;
   }
@@ -1859,9 +1862,9 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   // TAB 3: Customer Directory
   const cust = wb.addWorksheet("Customer Directory");
   cust.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(cust, "Customer Directory, Credit Risk & Follow-up Priorities", "Balances, overdue age, risk scores and collection priorities calculate live.", "Q");
-  styleTableHeader(cust.getRow(4), 1, 17, COLORS.navyMid);
-  ["Customer ID", "Customer Name", "Phone", "City", "Credit Limit", "Total Credit", "Total Paid", "Outstanding", "Overdue Bal", "Status", "Limit Check", "Outstanding Rank", "Max Days Overdue", "Risk Score", "Risk Level", "Follow-up Priority", "Follow-up Rank"].forEach(
+  styleTitleBanner(cust, "Customer Directory, Credit Risk & Collection Follow-up Tracker", "Balances, overdue age and risk calculate live. Blue columns record collection contacts, next follow-up dates and outcomes.", "U");
+  styleTableHeader(cust.getRow(4), 1, 21, COLORS.navyMid);
+  ["Customer ID", "Customer Name", "Phone", "City", "Credit Limit", "Total Credit", "Total Paid", "Outstanding", "Overdue Bal", "Status", "Limit Check", "Outstanding Rank", "Max Days Overdue", "Risk Score", "Risk Level", "Follow-up Priority", "Follow-up Rank", "Next Follow-up Date", "Follow-up Status", "Last Contact Date", "Collection Notes"].forEach(
     (h, i) => (cust.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 120; i++) {
@@ -1922,6 +1925,12 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     row.getCell(15).value = { formula: 'IF(A'+rIdx+'="","",IF(N'+rIdx+'>=60,"High",IF(N'+rIdx+'>=30,"Medium",IF(N'+rIdx+'>0,"Low","Current"))))', result: riskLevel };
     row.getCell(16).value = { formula: 'IF(A'+rIdx+'="","",IF(OR(M'+rIdx+'>=60,O'+rIdx+'="High"),"Urgent — Call Today",IF(OR(M'+rIdx+'>=31,O'+rIdx+'="Medium"),"Call Within 3 Days",IF(M'+rIdx+'>0,"Send Reminder","No Action"))))', result: followUp };
     row.getCell(17).value = { formula: 'IF(OR(A'+rIdx+'="",M'+rIdx+'<=0),"",COUNTIFS($N$5:$N$124,">"&N'+rIdx+',$M$5:$M$124,">0",$A$5:$A$124,"<>")+COUNTIFS($N$5:N'+rIdx+',N'+rIdx+',$M$5:M'+rIdx+',">0",$A$5:A'+rIdx+',"<>"))', result: riskRank };
+    row.getCell(18).value = c ? "" : "";
+    row.getCell(19).value = c ? (maxDaysOverdue > 0 ? "Pending" : "Not Required") : "";
+    row.getCell(20).value = "";
+    row.getCell(21).value = "";
+    row.getCell(18).dataValidation = { type: "date", operator: "between", allowBlank: true, formulae: [new Date("2020-01-01"), new Date("2100-12-31")] };
+    row.getCell(19).dataValidation = { type: "list", allowBlank: true, formulae: ['"Pending,Contacted,Promised to Pay,Partially Paid,Disputed,Escalate,Closed,Not Required"'] };
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true });
     styleDataCell(row.getCell(3), { isInput: true, align: "center" });
@@ -1939,8 +1948,12 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     styleDataCell(row.getCell(15), { align: "center", bold: true });
     styleDataCell(row.getCell(16), { align: "center", bold: true });
     styleDataCell(row.getCell(17), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(18), { isInput: true, numFmt: DATE_FMT, align: "center" });
+    styleDataCell(row.getCell(19), { isInput: true, align: "center", bold: true });
+    styleDataCell(row.getCell(20), { isInput: true, numFmt: DATE_FMT, align: "center" });
+    styleDataCell(row.getCell(21), { isInput: true });
   }
-  [13, 24, 15, 17, 14, 14, 14, 14, 14, 14, 14, 14, 17, 12, 13, 22, 15].forEach((w, i) => (cust.getColumn(i + 1).width = w));
+  [13, 24, 15, 17, 14, 14, 14, 14, 14, 14, 14, 14, 17, 12, 13, 22, 15, 19, 20, 18, 30].forEach((w, i) => (cust.getColumn(i + 1).width = w));
 
   // TAB 4: Credit Ledger
   const ledger = wb.addWorksheet("Credit Ledger");
@@ -2028,6 +2041,8 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     ["1. Add Customers", "Enter customers and credit limits on Customer Directory."],
     ["2. Issue Credit Bills", "Log invoices and due dates on Credit Ledger."],
     ["3. Log Collections & How Paid", "Record receipts on Collection History selecting UPI, Bank Transfer, Cash, or Cheque."],
+    ["4. Track Collection Follow-ups", "On Customer Directory, use the blue Next Follow-up Date, Follow-up Status, Last Contact Date and Collection Notes columns to record calls, promises, disputes and next actions. The AR Dashboard shows the follow-up date and status for the highest-priority overdue customers."],
+    ["5. Follow-up Status Choices", "Use Pending, Contacted, Promised to Pay, Partially Paid, Disputed, Escalate, Closed or Not Required. Update the status after each customer interaction."],
   ]);
 
   await wb.xlsx.writeFile(path.join(OUTPUT_DIR, "pro-customer-credit-aging-ledger.xlsx"));
