@@ -1898,8 +1898,10 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     styleDataCell(row.getCell(10), { isInput: true, align: "center" });
     styleDataCell(row.getCell(11), { isInput: true, align: "center" });
     styleDataCell(row.getCell(12), { numFmt: INT_FMT, align: "center", textColor: COLORS.textMuted });
+    styleDataCell(row.getCell(13), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(row.getCell(14), { align: "center", bold: true });
   }
-  [14, 22, 26, 22, 19, 14, 12, 13, 15, 13, 14, 12].forEach((w, i) => (log.getColumn(i + 1).width = w));
+  [14, 22, 26, 22, 19, 14, 12, 13, 15, 13, 14, 12, 15, 19].forEach((w, i) => (log.getColumn(i + 1).width = w));
 
   // Dynamic individual-bill ranking and budget warning dashboard.
   styleSummaryPanelHeader(dash, 2, 16, "B", "P", 50, "Highest Individual Expenses & Spend Alerts");
