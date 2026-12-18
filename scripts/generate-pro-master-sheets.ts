@@ -466,7 +466,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     const r = 42 + i;
     const srcR = 5 + i;
     dash.getRow(r).height = 20;
-    const s = sampleLoans[i];
+    const s = sampleLoans[i] ?? ["", "", 0, 0, 0, 0];
     const loanPays = samplePayments.filter((p) => p[2] === s[0]);
     const paidSum = loanPays.reduce((a, b) => a + b[7], 0);
     const prinSum = loanPays.reduce((a, b) => a + b[8], 0);
@@ -493,7 +493,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(cRem, { numFmt: INR_FMT, align: "right", bold: true });
 
     const cPct = dash.getRow(r).getCell(8);
-    cPct.value = { formula: `'Loan Portfolio'!M${srcR}`, result: prinSum / s[2] };
+    cPct.value = { formula: `'Loan Portfolio'!M${srcR}`, result: s[2] > 0 ? prinSum / s[2] : 0 };
     styleDataCell(cPct, { numFmt: PCT_FMT, align: "right", bold: true, textColor: COLORS.greenText, bg: COLORS.greenSoft });
   }
 
