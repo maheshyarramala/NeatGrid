@@ -392,10 +392,28 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   const totalPrinPaid = samplePayments.reduce((s, p) => s + p[8], 0);
   const totalIntPaid = samplePayments.reduce((s, p) => s + p[9], 0);
   const totalRemBal = totalPrincipal - totalPrinPaid;
+  const calculatePayoff = (balance: number, annualRate: number, monthlyPayment: number) => {
+    let remaining = Math.max(0, balance);
+    let months = 0;
+    let interestTotal = 0;
+    const monthlyRate = annualRate / 12;
+    if (remaining <= 0) return { months: 0, interest: 0 };
+    if (monthlyPayment <= remaining * monthlyRate) return { months: 0, interest: 0 };
+    while (remaining > 0.5 && months < 1200) {
+      const interest = remaining * monthlyRate;
+      interestTotal += interest;
+      const paid = Math.min(remaining + interest, monthlyPayment);
+      const principalPaid = Math.max(0, paid - interest);
+      if (principalPaid <= 0) break;
+      remaining = Math.max(0, remaining - principalPaid);
+      months++;
+    }
+    return { months: remaining <= 0.5 ? months : 0, interest: remaining <= 0.5 ? interestTotal : 0 };
+  };
 
   // TAB 1: Pure Visual Executive Dashboard (Rows 1..48)
   const dash = wb.addWorksheet("Executive Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  paintDashboardCanvas(dash, 58);
+  paintDashboardCanvas(dash, 68);
   styleDashBanner(
     dash,
     "Multi-Loan Portfolio & EMI Repayment Dashboard",
@@ -576,6 +594,56 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(dash.getCell("M" + r), { align: "center", bold: true });
   }
 
+  // Loan payoff forecast and monthly-extra prepayment comparison.
+  styleSummaryPanelHeader(dash, 2, 16, "B", "P", 60, "Projected Payoff & Prepayment Savings — Extra / Mo Reduces Tenure");
+  const forecastHeaders = [
+    ["B61", "Loan / Lender"], ["G61", "Standard Months"], ["I61", "With Extra / Mo"],
+    ["K61", "Months Saved"], ["M61", "Interest Saved"], ["O61", "Est. Payoff"],
+  ];
+  forecastHeaders.forEach(([addr, label]) => {
+    const cell = dash.getCell(addr);
+    cell.value = label;
+    cell.font = { name: "Calibri", size: 8.5, bold: true, color: { argb: COLORS.textMuted } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cell.border = BORDER_THIN;
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+  ["B61:F61", "G61:H61", "I61:J61", "K61:L61", "M61:N61", "O61:P61"].forEach((range) => dash.mergeCells(range));
+  for (let i = 0; i < 6; i++) {
+    const r = 62 + i;
+    const src = 5 + i;
+    const loan = sampleLoans[i];
+    const paidPrincipal = loan ? samplePayments.filter((p) => p[2] === loan[0]).reduce((a, p) => a + p[8], 0) : 0;
+    const balance = loan ? Math.max(0, loan[2] - paidPrincipal) : 0;
+    const emi = loan ? Math.round((loan[2] * (loan[3] / 12) * Math.pow(1 + loan[3] / 12, loan[4])) / (Math.pow(1 + loan[3] / 12, loan[4]) - 1)) : 0;
+    const standard = loan ? calculatePayoff(balance, loan[3], emi) : { months: 0, interest: 0 };
+    const accelerated = loan ? calculatePayoff(balance, loan[3], emi + loan[5]) : { months: 0, interest: 0 };
+    const savedMonths = standard.months && accelerated.months ? Math.max(0, standard.months - accelerated.months) : 0;
+    const savedInterest = Math.max(0, standard.interest - accelerated.interest);
+    const payoff = accelerated.months ? new Date(Date.UTC(2026, 11, 18)) : null;
+    if (payoff) payoff.setUTCMonth(payoff.getUTCMonth() + accelerated.months);
+    [["B", "F"], ["G", "H"], ["I", "J"], ["K", "L"], ["M", "N"], ["O", "P"]].forEach(([a, b]) => dash.mergeCells(a + r + ":" + b + r));
+    const values = [
+      { col: "B", formula: "IF('Loan Portfolio'!A" + src + "=\"\",\"\",'Loan Portfolio'!A" + src + "&\" · \"&'Loan Portfolio'!B" + src + ")", result: loan ? loan[0] + " · " + loan[1] : "", fmt: undefined },
+      { col: "G", formula: "IF('Loan Portfolio'!Q" + src + "=0,\"\",'Loan Portfolio'!Q" + src + ")", result: standard.months || "", fmt: INT_FMT },
+      { col: "I", formula: "IF('Loan Portfolio'!R" + src + "=0,\"\",'Loan Portfolio'!R" + src + ")", result: accelerated.months || "", fmt: INT_FMT },
+      { col: "K", formula: "IF('Loan Portfolio'!S" + src + "=0,\"\",'Loan Portfolio'!S" + src + ")", result: savedMonths || "", fmt: INT_FMT },
+      { col: "M", formula: "IF('Loan Portfolio'!V" + src + "=0,\"\",'Loan Portfolio'!V" + src + ")", result: savedInterest || "", fmt: INR_FMT },
+      { col: "O", formula: "IF('Loan Portfolio'!W" + src + "=0,\"\",'Loan Portfolio'!W" + src + ")", result: payoff, fmt: DATE_FMT },
+    ];
+    values.forEach((v) => {
+      const cell = dash.getCell(v.col + r);
+      cell.value = { formula: v.formula, result: v.result };
+      styleDataCell(cell, { numFmt: v.fmt, align: v.col === "B" ? "left" : "center", bold: v.col === "M" || v.col === "O" });
+    });
+    dash.getRow(r).height = 21;
+  }
+  dash.mergeCells("B68:P68");
+  dash.getCell("B68").value = "Estimate only: assumes the current EMI continues unchanged and Extra / Mo is paid monthly toward principal. Actual lender schedules, fees, rate changes and payment dates may differ.";
+  dash.getCell("B68").font = { name: "Calibri", size: 8, italic: true, color: { argb: COLORS.textMuted } };
+  dash.getCell("B68").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+  dash.getRow(68).height = 30;
+
   // TAB 2: Loan Portfolio & Chart Data (Clean Structured Calculation Tab)
   const port = wb.addWorksheet("Loan Portfolio", { properties: { tabColor: { argb: COLORS.navyMid } } });
   port.views = [{ state: "frozen", ySplit: 4 }];
@@ -583,13 +651,14 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     port,
     "Loan Portfolio Inputs & Dashboard Summary Engine",
     "Edit light-blue loan cells in rows 5–10. Payment totals, How-We-Paid mode splits, and monthly trends update from Payment History.",
-    "M"
+    "W"
   );
-  styleTableHeader(port.getRow(4), 1, 16, COLORS.navyMid);
+  styleTableHeader(port.getRow(4), 1, 23, COLORS.navyMid);
   [
     "Loan Name", "Lender", "Principal", "Rate %", "Tenure (Mo)", "Std EMI",
     "Extra / Mo", "# Payments", "Total Paid", "Principal Repaid", "Interest Paid",
     "Remaining Balance", "% Repaid", "Outstanding Rank", "Next EMI Due Date", "Due Status",
+    "Standard Months Left", "With Extra Months", "Months Saved", "Std Future Interest", "Future Interest w/ Extra", "Interest Saved", "Est. Debt-Free Date",
   ].forEach((h, i) => (port.getRow(4).getCell(i + 1).value = h));
 
   for (let i = 0; i < 6; i++) {
@@ -652,6 +721,28 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     row.getCell(16).value = { formula: 'IF(A'+rIdx+'="","",IF(O'+rIdx+'=0,"Set due date",IF(COUNTIFS(\'Payment History\'!$C$5:$C$400,A'+rIdx+',\'Payment History\'!$E$5:$E$400,"Regular EMI",\'Payment History\'!$B$5:$B$400,">="&O'+rIdx+',\'Payment History\'!$B$5:$B$400,"<="&TODAY())>0,"Paid",IF(O'+rIdx+'<TODAY(),"Overdue",IF(O'+rIdx+'<=TODAY()+7,"Due Soon","On Track")))))', result: s ? "On Track" : "" };
     styleDataCell(row.getCell(15), { isInput: true, numFmt: DATE_FMT, align: "center" });
     styleDataCell(row.getCell(16), { align: "center", bold: true });
+    const currentBalance = s ? Math.max(0, s[2] - prinSum) : 0;
+    const baseline = s ? calculatePayoff(currentBalance, s[3], stdEmi) : { months: 0, interest: 0 };
+    const accelerated = s ? calculatePayoff(currentBalance, s[3], stdEmi + s[5]) : { months: 0, interest: 0 };
+    const monthsSaved = baseline.months && accelerated.months ? Math.max(0, baseline.months - accelerated.months) : 0;
+    const interestSaved = Math.max(0, baseline.interest - accelerated.interest);
+    const payoffDate = accelerated.months ? new Date(Date.UTC(2026, 11, 18 + 0)) : null;
+    if (payoffDate) payoffDate.setUTCMonth(payoffDate.getUTCMonth() + accelerated.months);
+    const projectionFormulas = [
+      'IF(OR(L'+rIdx+'<=0,F'+rIdx+'<=0),0,IF(D'+rIdx+'=0,ROUNDUP(L'+rIdx+'/F'+rIdx+',0),ROUNDUP(NPER(D'+rIdx+'/12,-F'+rIdx+',L'+rIdx+'),0)))',
+      'IF(OR(L'+rIdx+'<=0,F'+rIdx+'+G'+rIdx+'<=0),0,IF(D'+rIdx+'=0,ROUNDUP(L'+rIdx+'/(F'+rIdx+'+G'+rIdx+'),0),ROUNDUP(NPER(D'+rIdx+'/12,-(F'+rIdx+'+G'+rIdx+'),L'+rIdx+'),0)))',
+      'IF(OR(Q'+rIdx+'=0,R'+rIdx+'=0),0,MAX(0,Q'+rIdx+'-R'+rIdx+'))',
+      'IF(OR(Q'+rIdx+'=0,L'+rIdx+'<=0),0,IF(D'+rIdx+'=0,0,(Q'+rIdx+'-1)*F'+rIdx+'+(L'+rIdx+'*(1+D'+rIdx+'/12)^(Q'+rIdx+'-1)-F'+rIdx+'*(((1+D'+rIdx+'/12)^(Q'+rIdx+'-1)-1)/(D'+rIdx+'/12)))*(1+D'+rIdx+'/12)-L'+rIdx+'))',
+      'IF(OR(R'+rIdx+'=0,L'+rIdx+'<=0),0,IF(D'+rIdx+'=0,0,(R'+rIdx+'-1)*(F'+rIdx+'+G'+rIdx+')+(L'+rIdx+'*(1+D'+rIdx+'/12)^(R'+rIdx+'-1)-(F'+rIdx+'+G'+rIdx+')*(((1+D'+rIdx+'/12)^(R'+rIdx+'-1)-1)/(D'+rIdx+'/12)))*(1+D'+rIdx+'/12)-L'+rIdx+'))',
+      'IF(OR(T'+rIdx+'=0,U'+rIdx+'=0),0,MAX(0,T'+rIdx+'-U'+rIdx+'))',
+      'IF(R'+rIdx+'=0,"",EDATE(TODAY(),R'+rIdx+'))'
+    ];
+    const projectionResults = [baseline.months, accelerated.months, monthsSaved, baseline.interest, accelerated.interest, interestSaved, payoffDate];
+    for (let c = 0; c < projectionFormulas.length; c++) {
+      const cell = row.getCell(17 + c);
+      cell.value = { formula: projectionFormulas[c], result: projectionResults[c] };
+      styleDataCell(cell, { numFmt: c === 3 || c === 4 || c === 5 ? INR_FMT : c === 6 ? DATE_FMT : INT_FMT, align: c >= 3 && c <= 5 ? "right" : "center", bold: c === 5 || c === 6 });
+    }
   }
 
   // How We Paid Mode Breakdown (A15:D21)
@@ -717,7 +808,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right", bold: true });
   }
-  [24, 15, 15, 11, 12, 13, 13, 12, 14, 15, 14, 16, 11, 15, 18, 16].forEach((w, i) => (port.getColumn(i + 1).width = w));
+  [24, 15, 15, 11, 12, 13, 13, 12, 14, 15, 14, 16, 11, 15, 18, 16, 18, 18, 14, 20, 22, 17, 19].forEach((w, i) => (port.getColumn(i + 1).width = w));
 
   // TAB 3: Payment History
   const hist = wb.addWorksheet("Payment History", { properties: { tabColor: { argb: COLORS.teal } } });
@@ -866,7 +957,8 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   addInstructionsSheet(wb, "Pro Multi-Loan & Payment Planner", [
     ["1. Enter Your Loans", "Open the Loan Portfolio tab (rows 5–10) and fill light-blue cells with Loan Name, Lender, Principal, Rate %, Tenure, planned Extra/Mo, and Next EMI Due Date in column O."],
     ["2. Log EMIs & How Paid", "Go to Payment History and record every EMI or Extra Prepayment with Payment Mode (Auto-Debit NACH, UPI, Bank Transfer, Cash, Cheque, Card)."],
-    ["3. Executive Dashboard", "Return to Executive Dashboard to view live KPIs, Repayment Split Donut, Monthly Cash Outflow Line, How-We-Paid Bar, and Loan-by-Loan Progress."],
+    ["3. Prepayment & Payoff Forecast", "On Loan Portfolio, review Standard Months Left vs With Extra Months, Months Saved, projected future interest saved, and estimated debt-free date. Extra / Mo assumes the regular EMI stays unchanged and extra cash reduces tenure."],
+    ["4. Executive Dashboard", "Return to Executive Dashboard for the loan payoff and prepayment-savings comparison alongside upcoming EMI due dates."],
   ]);
 
   await wb.xlsx.writeFile(path.join(OUTPUT_DIR, "pro-multi-loan-emi-planner.xlsx"));
