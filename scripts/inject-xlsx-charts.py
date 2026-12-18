@@ -1,4 +1,5 @@
 import os
+import posixpath
 import xml.etree.ElementTree as ET
 import zipfile
 import shutil
