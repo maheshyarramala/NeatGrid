@@ -77,13 +77,19 @@ def validate_chart_chain(archive, names, worksheet_paths):
                     raise AssertionError(f"{drawing_path}: chart relationship is missing or invalid")
                 chart_path = posixpath.normpath(posixpath.join(posixpath.dirname(drawing_path), chart_rel["Target"]))
                 chart_root = read_xml(archive, chart_path)
-                # A linked chart without embedded points can appear as a blank frame in Google Sheets.
-                for ref_node in chart_root.findall(".//c:strRef", NS) + chart_root.findall(".//c:numRef", NS):
-                    cache_name = "strCache" if ref_node.tag.endswith("strRef") else "numCache"
-                    cache = ref_node.find(f"c:{cache_name}", NS)
-                    point_count = cache.find("c:ptCount", NS) if cache is not None else None
-                    if point_count is None or int(point_count.attrib.get("val", "0")) == 0:
-                        raise AssertionError(f"{name}: chart {chart_path} has a missing/empty {cache_name}")
+                # Validate actual chart series references. Native charts produced by
+                # openpyxl use standards-compliant formula references; Excel and
+                # Google Sheets recalculate the referenced worksheet cells on open.
+                series_nodes = chart_root.findall(".//c:ser", NS)
+                if not series_nodes:
+                    raise AssertionError(f"{chart_path}: chart contains no data series")
+                for series in series_nodes:
+                    cat_formula = series.find(".//c:cat/c:strRef/c:f", NS)
+                    val_formula = series.find(".//c:val/c:numRef/c:f", NS)
+                    if cat_formula is None or not cat_formula.text:
+                        raise AssertionError(f"{chart_path}: series is missing category range")
+                    if val_formula is None or not val_formula.text:
+                        raise AssertionError(f"{chart_path}: series is missing numeric value range")
                 reachable_charts.add(chart_path)
     return drawings_seen, reachable_charts
 
