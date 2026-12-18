@@ -669,10 +669,10 @@ def main():
                 (9, 25, 16, 38),
                 "Monthly Spend & GST Line",
                 make_line_chart_xml(
-                    "Monthly Spend vs. Claimable Input GST (Oct–Dec)",
+                    "Monthly Spend vs. Claimable Input GST (FY 2026–27)",
                     [
-                        ("Total Spend", "635BFF", "'Budget & GST Summary'!$H$13:$H$15", "'Budget & GST Summary'!$I$13:$I$15"),
-                        ("Input GST", "14B8A6", "'Budget & GST Summary'!$H$13:$H$15", "'Budget & GST Summary'!$J$13:$J$15"),
+                        ("Total Spend", "635BFF", "'Budget & GST Summary'!$H$13:$H$24", "'Budget & GST Summary'!$I$13:$I$24"),
+                        ("Input GST", "14B8A6", "'Budget & GST Summary'!$H$13:$H$24", "'Budget & GST Summary'!$J$13:$J$24"),
                     ],
                 ),
             ),
