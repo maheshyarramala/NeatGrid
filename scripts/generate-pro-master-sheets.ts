@@ -1854,8 +1854,8 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   const log = wb.addWorksheet("Expense Log");
   log.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(log, "Daily Business Expense & Input GST Log", "Pick Category & Account from dropdowns, enter Base Amount and GST Rate %. Column L ranks bills dynamically for the Dashboard.", "L");
-  styleTableHeader(log.getRow(4), 1, 12, COLORS.indigo);
-  ["Date", "Vendor", "Description", "Category", "Account (How Paid)", "Base Amount", "GST Rate %", "GST Amount", "Total Outflow", "GST Claimable", "Invoice #", "Spend Rank"].forEach(
+  styleTableHeader(log.getRow(4), 1, 14, COLORS.indigo);
+  ["Date", "Vendor", "Description", "Category", "Account (How Paid)", "Base Amount", "GST Rate %", "GST Amount", "Total Outflow", "GST Claimable", "Invoice #", "Spend Rank", "Potential ITC", "ITC Review"].forEach(
     (h, i) => (log.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 300; i++) {
