@@ -984,28 +984,19 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     cc.border = BORDER_THIN;
     cc.alignment = { vertical: "middle", horizontal: c <= 12 ? "left" : "right" };
   }
-  const rankedSkus = sampleSkus
-    .map((sku, idx) => ({
-      sku,
-      srcR: 5 + idx,
-      qty: sampleSales.filter((sale) => sale[2] === sku[0]).reduce((sum, sale) => sum + sale[3], 0),
-    }))
-    .sort((a, b) => b.qty - a.qty);
-  rankedSkus.forEach(({ sku, srcR, qty }, idx) => {
+  for (let idx = 0; idx < 5; idx++) {
     const r = 42 + idx;
-    const revenue = sampleSales.filter((sale) => sale[2] === sku[0]).reduce((sum, sale) => sum + sale[5] - sale[6], 0);
+    const ranked = sampleSkus.map((sku, j) => ({ sku, srcR: 5 + j, qty: sampleSales.filter((sale) => sale[2] === sku[0]).reduce((sum, sale) => sum + sale[3], 0), revenue: sampleSales.filter((sale) => sale[2] === sku[0]).reduce((sum, sale) => sum + sale[5] - sale[6], 0) })).sort((a, b) => b.qty - a.qty || a.srcR - b.srcR)[idx];
+    const sku = ranked?.sku;
+    const srcR = ranked?.srcR ?? 5;
+    const qty = ranked?.qty ?? 0;
+    const revenue = ranked?.revenue ?? 0;
     dash.getRow(r).height = 20;
     dash.mergeCells(`J${r}:L${r}`);
-    dash.getRow(r).getCell(10).value = { formula: `'Inventory & Stock'!B${srcR}`, result: sku[1] };
-    dash.getRow(r).getCell(13).value = { formula: `RANK.EQ(N${r},$N$42:$N$46,0)`, result: idx + 1 };
-    dash.getRow(r).getCell(14).value = {
-      formula: `SUMIFS('Daily Sales'!$E$5:$E$500,'Daily Sales'!$C$5:$C$500,'Inventory & Stock'!A${srcR})`,
-      result: qty,
-    };
-    dash.getRow(r).getCell(15).value = {
-      formula: `SUMIFS('Daily Sales'!$I$5:$I$500,'Daily Sales'!$C$5:$C$500,'Inventory & Stock'!A${srcR})`,
-      result: revenue,
-    };
+    dash.getRow(r).getCell(10).value = { formula: `IFERROR(INDEX('Inventory & Stock'!$B$5:$B$104,MATCH(M${r},'Inventory & Stock'!$Q$5:$Q$104,0)),"—")`, result: sku?.[1] ?? "—" };
+    dash.getRow(r).getCell(13).value = { formula: `ROWS($M$42:M${r})`, result: idx + 1 };
+    dash.getRow(r).getCell(14).value = { formula: `IFERROR(INDEX('Inventory & Stock'!$O$5:$O$104,MATCH(M${r},'Inventory & Stock'!$Q$5:$Q$104,0)),0)`, result: qty };
+    dash.getRow(r).getCell(15).value = { formula: `IFERROR(INDEX('Inventory & Stock'!$P$5:$P$104,MATCH(M${r},'Inventory & Stock'!$Q$5:$Q$104,0)),0)`, result: revenue };
     dash.getRow(r).getCell(16).value = { formula: `IFERROR(O${r}/N${r},0)`, result: qty ? revenue / qty : 0 };
     styleDataCell(dash.getRow(r).getCell(10), { bold: true });
     styleDataCell(dash.getRow(r).getCell(11), {});
@@ -1079,8 +1070,8 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   const inv = wb.addWorksheet("Inventory & Stock");
   inv.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(inv, "Inventory & SKU Stock Control", "Current Stock = Opening + Received - Sold.", "M");
-  styleTableHeader(inv.getRow(4), 1, 13, COLORS.navyMid);
-  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty"].forEach(
+  styleTableHeader(inv.getRow(4), 1, 17, COLORS.navyMid);
+  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty", "Units Sold", "Net Sales", "Sales Rank"].forEach(
     (h, i) => (inv.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 100; i++) {
@@ -1122,8 +1113,16 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(row.getCell(12), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(13), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(14), { numFmt: INT_FMT, align: "right", bold: true, bg: COLORS.tealSoft, textColor: COLORS.greenText });
+    row.getCell(15).value = { formula: `IF(A${rIdx}="",0,H${rIdx})`, result: sold };
+    const skuNetSales = s ? sampleSales.filter((sl) => sl[2] === s[0]).reduce((sum, sl) => sum + sl[5] - sl[6], 0) : 0;
+    row.getCell(16).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Daily Sales'!$I$5:$I$500,'Daily Sales'!$C$5:$C$500,A${rIdx}))`, result: skuNetSales };
+    const skuRank = s ? sampleSkus.filter((x, j) => { const q = sampleSales.filter((sl) => sl[2] === x[0]).reduce((sum, sl) => sum + sl[3], 0); return q > sold || (q === sold && j < i); }).length + 1 : "";
+    row.getCell(17).value = { formula: `IF(A${rIdx}="","",RANK.EQ(O${rIdx},$O$5:$O$104,0)+COUNTIF($O$5:O${rIdx},O${rIdx})-1)`, result: skuRank };
+    styleDataCell(row.getCell(15), { numFmt: INT_FMT, align: "right" });
+    styleDataCell(row.getCell(16), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(row.getCell(17), { numFmt: INT_FMT, align: "center" });
   }
-  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18].forEach((w, i) => (inv.getColumn(i + 1).width = w));
+  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18, 13, 15, 12].forEach((w, i) => (inv.getColumn(i + 1).width = w));
 
   // TAB 4: Daily Sales
   const sales = wb.addWorksheet("Daily Sales");
