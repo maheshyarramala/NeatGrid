@@ -915,7 +915,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   dash.getRow(41).getCell(2).value = "Product";
   dash.getRow(41).getCell(5).value = "SKU";
   dash.getRow(41).getCell(6).value = "Current";
-  dash.getRow(41).getCell(7).value = "Reorder";
+  dash.getRow(41).getCell(7).value = "Order Qty";
   dash.getRow(41).getCell(8).value = "Alert";
   for (let c = 2; c <= 8; c++) {
     const cc = dash.getRow(41).getCell(c);
@@ -948,8 +948,8 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
       result: isAlert ? curr : "",
     };
     dash.getRow(r).getCell(7).value = {
-      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","",'Inventory & Stock'!J${srcR})`,
-      result: isAlert ? sku[6] : "",
+      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","",'Inventory & Stock'!N${srcR})`,
+      result: isAlert ? Math.max(2 * sku[6] - curr, 0) : "",
     };
     dash.getRow(r).getCell(8).value = {
       formula: `IF('Inventory & Stock'!K${srcR}="In Stock","—",'Inventory & Stock'!K${srcR})`,
@@ -1080,7 +1080,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   inv.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(inv, "Inventory & SKU Stock Control", "Current Stock = Opening + Received - Sold.", "M");
   styleTableHeader(inv.getRow(4), 1, 13, COLORS.navyMid);
-  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value"].forEach(
+  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty"].forEach(
     (h, i) => (inv.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 100; i++) {
@@ -1107,6 +1107,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     row.getCell(11).value = s ? { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=0,"Out of Stock",IF(I${rIdx}<=J${rIdx},"Low Stock","In Stock")))`, result: statusStr } : { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=0,"Out of Stock",IF(I${rIdx}<=J${rIdx},"Low Stock","In Stock")))` };
     row.getCell(12).value = { formula: `IF(A${rIdx}="",0,I${rIdx}*D${rIdx})`, result: s ? curr * s[3] : 0 };
     row.getCell(13).value = { formula: `IF(A${rIdx}="",0,I${rIdx}*E${rIdx})`, result: s ? curr * s[4] : 0 };
+    row.getCell(14).value = { formula: `IF(A${rIdx}="","",IF(I${rIdx}<=J${rIdx},MAX(2*J${rIdx}-I${rIdx},0),0))`, result: s ? Math.max(2 * s[6] - curr, 0) : "" };
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true });
     styleDataCell(row.getCell(3), { isInput: true });
@@ -1120,8 +1121,9 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(row.getCell(11), { align: "center", bold: true });
     styleDataCell(row.getCell(12), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(13), { numFmt: INR_FMT, align: "right" });
+    styleDataCell(row.getCell(14), { numFmt: INT_FMT, align: "right", bold: true, bg: COLORS.tealSoft, textColor: COLORS.greenText });
   }
-  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14].forEach((w, i) => (inv.getColumn(i + 1).width = w));
+  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18].forEach((w, i) => (inv.getColumn(i + 1).width = w));
 
   // TAB 4: Daily Sales
   const sales = wb.addWorksheet("Daily Sales");
