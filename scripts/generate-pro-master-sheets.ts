@@ -908,15 +908,15 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   styleChartCardFrame(dash, 2, 8, "B", "H", 25, 38, "Outflow Category Breakdown (Restock, Rent, Staff, Utilities)");
   styleChartCardFrame(dash, 10, 16, "J", "P", 25, 38, "Monthly Sales vs. Stock Restock vs. Shop Expenses");
 
-  // Bottom Panels (Rows 40..47)
-  styleSummaryPanelHeader(dash, 2, 8, "B", "H", 40, "Inventory & Stock Health Monitor (Top 5 SKUs)");
+  // Bottom panels: actionable low-stock alerts + ranked product performance.
+  styleSummaryPanelHeader(dash, 2, 8, "B", "H", 40, "Low Stock Alerts — Reorder Watchlist");
   dash.getRow(41).height = 20;
   dash.mergeCells("B41:D41");
-  dash.getRow(41).getCell(2).value = "Product Name";
-  dash.getRow(41).getCell(5).value = "Cost";
-  dash.getRow(41).getCell(6).value = "Sell";
-  dash.getRow(41).getCell(7).value = "Stock";
-  dash.getRow(41).getCell(8).value = "Status";
+  dash.getRow(41).getCell(2).value = "Product";
+  dash.getRow(41).getCell(5).value = "SKU";
+  dash.getRow(41).getCell(6).value = "Current";
+  dash.getRow(41).getCell(7).value = "Reorder";
+  dash.getRow(41).getCell(8).value = "Alert";
   for (let c = 2; c <= 8; c++) {
     const cc = dash.getRow(41).getCell(c);
     cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
@@ -927,40 +927,56 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   sampleSkus.forEach((sku, idx) => {
     const r = 42 + idx;
     const srcR = 5 + idx;
-    dash.getRow(r).height = 20;
     const rec = samplePurchases.filter((p) => p[2] === sku[0] && p[1] === "Stock Restock").reduce((a, b) => a + b[3], 0);
     const sold = sampleSales.filter((sl) => sl[2] === sku[0]).reduce((a, b) => a + b[3], 0);
     const curr = sku[5] + rec - sold;
     const st = curr <= 0 ? "Out of Stock" : curr <= sku[6] ? "Low Stock" : "In Stock";
+    const isAlert = st !== "In Stock";
 
+    dash.getRow(r).height = 20;
     dash.mergeCells(`B${r}:D${r}`);
-    dash.getRow(r).getCell(2).value = { formula: `'Inventory & Stock'!B${srcR}`, result: sku[1] };
-    dash.getRow(r).getCell(5).value = { formula: `'Inventory & Stock'!D${srcR}`, result: sku[3] };
-    dash.getRow(r).getCell(6).value = { formula: `'Inventory & Stock'!E${srcR}`, result: sku[4] };
-    dash.getRow(r).getCell(7).value = { formula: `'Inventory & Stock'!I${srcR}`, result: curr };
-    dash.getRow(r).getCell(8).value = { formula: `'Inventory & Stock'!K${srcR}`, result: st };
-
+    dash.getRow(r).getCell(2).value = {
+      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","—",'Inventory & Stock'!B${srcR})`,
+      result: isAlert ? sku[1] : "—",
+    };
+    dash.getRow(r).getCell(5).value = {
+      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","",'Inventory & Stock'!A${srcR})`,
+      result: isAlert ? sku[0] : "",
+    };
+    dash.getRow(r).getCell(6).value = {
+      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","",'Inventory & Stock'!I${srcR})`,
+      result: isAlert ? curr : "",
+    };
+    dash.getRow(r).getCell(7).value = {
+      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","",'Inventory & Stock'!J${srcR})`,
+      result: isAlert ? sku[6] : "",
+    };
+    dash.getRow(r).getCell(8).value = {
+      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","—",'Inventory & Stock'!K${srcR})`,
+      result: isAlert ? st : "—",
+    };
     styleDataCell(dash.getRow(r).getCell(2), { bold: true });
     styleDataCell(dash.getRow(r).getCell(3), {});
     styleDataCell(dash.getRow(r).getCell(4), {});
-    styleDataCell(dash.getRow(r).getCell(5), { numFmt: INR_FMT, align: "right" });
-    styleDataCell(dash.getRow(r).getCell(6), { numFmt: INR_FMT, align: "right" });
-    styleDataCell(dash.getRow(r).getCell(7), { numFmt: INT_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(5), { align: "center" });
+    styleDataCell(dash.getRow(r).getCell(6), { numFmt: INT_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(7), { numFmt: INT_FMT, align: "right" });
     styleDataCell(dash.getRow(r).getCell(8), {
       align: "center",
       bold: true,
-      bg: st === "In Stock" ? COLORS.greenSoft : COLORS.amberSoft,
-      textColor: st === "In Stock" ? COLORS.greenText : COLORS.amberText,
+      bg: st === "Out of Stock" ? COLORS.redSoft : st === "Low Stock" ? COLORS.amberSoft : COLORS.slateSoft,
+      textColor: st === "Out of Stock" ? COLORS.redText : st === "Low Stock" ? COLORS.amberText : COLORS.textMuted,
     });
   });
 
-  styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "Sales by Payment Method Breakdown (Live)");
+  styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "Top Products — Ranked by Units Sold");
   dash.getRow(41).height = 20;
   dash.mergeCells("J41:L41");
-  dash.mergeCells("M41:O41");
-  dash.getRow(41).getCell(10).value = "Payment Method";
-  dash.getRow(41).getCell(13).value = "Total Collected";
-  dash.getRow(41).getCell(16).value = "% Share";
+  dash.getRow(41).getCell(10).value = "Product";
+  dash.getRow(41).getCell(13).value = "Rank";
+  dash.getRow(41).getCell(14).value = "Qty Sold";
+  dash.getRow(41).getCell(15).value = "Net Sales";
+  dash.getRow(41).getCell(16).value = "Avg / Unit";
   for (let c = 10; c <= 16; c++) {
     const cc = dash.getRow(41).getCell(c);
     cc.font = { name: "Calibri", size: 9, bold: true, color: { argb: COLORS.textMuted } };
@@ -968,23 +984,36 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     cc.border = BORDER_THIN;
     cc.alignment = { vertical: "middle", horizontal: c <= 12 ? "left" : "right" };
   }
-  ["UPI", "Cash", "Card", "Bank Transfer"].forEach((m, idx) => {
+  const rankedSkus = sampleSkus
+    .map((sku, idx) => ({
+      sku,
+      srcR: 5 + idx,
+      qty: sampleSales.filter((sale) => sale[2] === sku[0]).reduce((sum, sale) => sum + sale[3], 0),
+    }))
+    .sort((a, b) => b.qty - a.qty);
+  rankedSkus.forEach(({ sku, srcR, qty }, idx) => {
     const r = 42 + idx;
-    const srcR = 5 + idx;
+    const revenue = sampleSales.filter((sale) => sale[2] === sku[0]).reduce((sum, sale) => sum + sale[5] - sale[6], 0);
     dash.getRow(r).height = 20;
-    const val = sampleSales.filter((s) => s[4] === m).reduce((a, s) => a + (s[5] - s[6]), 0);
     dash.mergeCells(`J${r}:L${r}`);
-    dash.mergeCells(`M${r}:O${r}`);
-    dash.getRow(r).getCell(10).value = { formula: `'Monthly Summary'!H${srcR}`, result: m };
-    dash.getRow(r).getCell(13).value = { formula: `'Monthly Summary'!I${srcR}`, result: val };
-    dash.getRow(r).getCell(16).value = { formula: `'Monthly Summary'!J${srcR}`, result: val / netSalesTotal };
+    dash.getRow(r).getCell(10).value = { formula: `'Inventory & Stock'!B${srcR}`, result: sku[1] };
+    dash.getRow(r).getCell(13).value = { formula: `RANK.EQ(N${r},$N$42:$N$46,0)`, result: idx + 1 };
+    dash.getRow(r).getCell(14).value = {
+      formula: `SUMIFS('Daily Sales'!$E$5:$E$500,'Daily Sales'!$C$5:$C$500,'Inventory & Stock'!A${srcR})`,
+      result: qty,
+    };
+    dash.getRow(r).getCell(15).value = {
+      formula: `SUMIFS('Daily Sales'!$I$5:$I$500,'Daily Sales'!$C$5:$C$500,'Inventory & Stock'!A${srcR})`,
+      result: revenue,
+    };
+    dash.getRow(r).getCell(16).value = { formula: `IFERROR(O${r}/N${r},0)`, result: qty ? revenue / qty : 0 };
     styleDataCell(dash.getRow(r).getCell(10), { bold: true });
     styleDataCell(dash.getRow(r).getCell(11), {});
     styleDataCell(dash.getRow(r).getCell(12), {});
-    styleDataCell(dash.getRow(r).getCell(13), { numFmt: INR_FMT, align: "right", bold: true });
-    styleDataCell(dash.getRow(r).getCell(14), {});
-    styleDataCell(dash.getRow(r).getCell(15), {});
-    styleDataCell(dash.getRow(r).getCell(16), { numFmt: PCT_FMT, align: "right", bg: COLORS.indigoSoft, textColor: COLORS.indigo, bold: true });
+    styleDataCell(dash.getRow(r).getCell(13), { align: "center", bold: true, bg: COLORS.indigoSoft, textColor: COLORS.indigo });
+    styleDataCell(dash.getRow(r).getCell(14), { numFmt: INT_FMT, align: "right" });
+    styleDataCell(dash.getRow(r).getCell(15), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getRow(r).getCell(16), { numFmt: INR_FMT, align: "right" });
   });
 
   // TAB 2: Monthly Summary (Structured Chart Data Engine)
