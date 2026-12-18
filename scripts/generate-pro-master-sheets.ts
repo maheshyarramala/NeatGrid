@@ -1722,11 +1722,27 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     const riskScore = c ? Math.min(100, (maxDaysOverdue >= 60 ? 45 : maxDaysOverdue >= 31 ? 30 : maxDaysOverdue > 0 ? 15 : 0) + (overdueBalance > 0 ? 20 : 0) + (c[4] > 0 && cred - paid > c[4] ? 25 : 0) + (cred - paid > 0 && overdueBalance / (cred - paid) >= 0.5 ? 10 : 0)) : 0;
     const riskLevel = riskScore >= 60 ? "High" : riskScore >= 30 ? "Medium" : riskScore > 0 ? "Low" : "Current";
     const followUp = maxDaysOverdue >= 60 || riskLevel === "High" ? "Urgent — Call Today" : maxDaysOverdue >= 31 || riskLevel === "Medium" ? "Call Within 3 Days" : maxDaysOverdue > 0 ? "Send Reminder" : "No Action";
+    const riskRank = c && maxDaysOverdue > 0 ? sampleCust.filter((other, j) => {
+      const otherInvoices = sampleInvoices.filter((iv) => iv[1] === other[0]);
+      const otherDays = Math.max(0, ...otherInvoices.map((iv) => {
+        const p = sampleCollections.filter((col) => col[2] === iv[0]).reduce((a, col) => a + col[5], 0);
+        return iv[4] - p > 0 && iv[3] < new Date() ? Math.floor((Date.now() - iv[3].getTime()) / 86400000) : 0;
+      }));
+      const otherOverdue = otherInvoices.reduce((sum, iv) => {
+        const p = sampleCollections.filter((col) => col[2] === iv[0]).reduce((a, col) => a + col[5], 0);
+        return sum + (iv[4] - p > 0 && iv[3] < new Date() ? iv[4] - p : 0);
+      }, 0);
+      const otherCredit = otherInvoices.reduce((sum, iv) => sum + iv[4], 0);
+      const otherPaid = sampleCollections.filter((col) => col[3] === other[0]).reduce((sum, col) => sum + col[5], 0);
+      const otherBalance = otherCredit - otherPaid;
+      const otherScore = Math.min(100, (otherDays >= 60 ? 45 : otherDays >= 31 ? 30 : otherDays > 0 ? 15 : 0) + (otherOverdue > 0 ? 20 : 0) + (other[4] > 0 && otherBalance > other[4] ? 25 : 0) + (otherBalance > 0 && otherOverdue / otherBalance >= 0.5 ? 10 : 0));
+      return otherDays > 0 && (otherScore > riskScore || (otherScore === riskScore && j <= i));
+    }).length : "";
     row.getCell(13).value = { formula: 'IF(A'+rIdx+'="","",MAXIFS(\\'Credit Ledger\\'!$I$5:$I$304,\\'Credit Ledger\\'!$B$5:$B$304,A'+rIdx+'))', result: maxDaysOverdue };
     row.getCell(14).value = { formula: 'IF(A'+rIdx+'="","",MIN(100,IF(M'+rIdx+'>=60,45,IF(M'+rIdx+'>=31,30,IF(M'+rIdx+'>0,15,0)))+IF(I'+rIdx+'>0,20,0)+IF(AND(E'+rIdx+'>0,H'+rIdx+'>E'+rIdx+'),25,0)+IF(AND(H'+rIdx+'>0,I'+rIdx+'/H'+rIdx+'>=0.5),10,0)))', result: riskScore };
     row.getCell(15).value = { formula: 'IF(A'+rIdx+'="","",IF(N'+rIdx+'>=60,"High",IF(N'+rIdx+'>=30,"Medium",IF(N'+rIdx+'>0,"Low","Current"))))', result: riskLevel };
     row.getCell(16).value = { formula: 'IF(A'+rIdx+'="","",IF(OR(M'+rIdx+'>=60,O'+rIdx+'="High"),"Urgent — Call Today",IF(OR(M'+rIdx+'>=31,O'+rIdx+'="Medium"),"Call Within 3 Days",IF(M'+rIdx+'>0,"Send Reminder","No Action"))))', result: followUp };
-    row.getCell(17).value = { formula: 'IF(OR(A'+rIdx+'="",M'+rIdx+'<=0),"",COUNTIFS($N$5:$N$124,">"&N'+rIdx+',$M$5:$M$124,">0",$A$5:$A$124,"<>")+COUNTIFS($N$5:N'+rIdx+',N'+rIdx+',$M$5:M'+rIdx+',">0",$A$5:A'+rIdx+',"<>"))', result: maxDaysOverdue > 0 ? outstandingRank : "" };
+    row.getCell(17).value = { formula: 'IF(OR(A'+rIdx+'="",M'+rIdx+'<=0),"",COUNTIFS($N$5:$N$124,">"&N'+rIdx+',$M$5:$M$124,">0",$A$5:$A$124,"<>")+COUNTIFS($N$5:N'+rIdx+',N'+rIdx+',$M$5:M'+rIdx+',">0",$A$5:A'+rIdx+',"<>"))', result: riskRank };
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true });
     styleDataCell(row.getCell(3), { isInput: true, align: "center" });
