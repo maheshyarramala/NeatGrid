@@ -139,6 +139,35 @@ function addDateRangeKpiFilters(ws: ExcelJS.Worksheet, kind: "sales" | "expense"
   }
 }
 
+
+function addPortfolioInsightStrip(ws: ExcelJS.Worksheet, kind: "credit" | "loan") {
+  const startRow = 47;
+  ws.mergeCells(`B${startRow}:P${startRow + 1}`);
+  const cell = ws.getCell(`B${startRow}`);
+  if (kind === "credit") {
+    cell.value = {
+      formula: '"COLLECTION PRIORITY  |  "&TEXT(SUMIFS(\'Credit Ledger\'!$H$5:$H$500,\'Credit Ledger\'!$I$5:$I$500,">0"),"₹#,##0")&" overdue across "&COUNTIFS(\'Credit Ledger\'!$I$5:$I$500,">0",\'Credit Ledger\'!$H$5:$H$500,">0")&" open invoices  •  "&COUNTIF(\'Customer Directory\'!$K$5:$K$124,"OVER LIMIT")&" customers over credit limit"',
+      result: "COLLECTION PRIORITY  |  Review overdue invoices and customers above their credit limit."
+    };
+  } else {
+    cell.value = {
+      formula: '"MONTHLY COMMITMENT  |  "&TEXT(SUM(\'Loan Portfolio\'!$F$5:$F$10)+SUM(\'Loan Portfolio\'!$G$5:$G$10),"₹#,##0")&" estimated EMI + planned extra payments  •  "&COUNTIF(\'Loan Portfolio\'!$A$5:$A$10,"?*")&" active loans"',
+      result: "MONTHLY COMMITMENT  |  Estimated standard EMI plus planned extra monthly payments."
+    };
+  }
+  cell.font = { name: "Aptos", size: 10, bold: true, color: { argb: PALETTE.forest } };
+  cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PALETTE.mint } };
+  cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true, indent: 1 };
+  cell.border = {
+    top: { style: "thin", color: { argb: PALETTE.border } },
+    left: { style: "thin", color: { argb: PALETTE.border } },
+    bottom: { style: "thin", color: { argb: PALETTE.border } },
+    right: { style: "thin", color: { argb: PALETTE.border } },
+  };
+  ws.getRow(startRow).height = 25;
+  ws.getRow(startRow + 1).height = 22;
+}
+
 async function enhance(file: string) {
   const filePath = path.join(DIR, file);
   if (!fs.existsSync(filePath)) throw new Error(`Missing workbook: ${filePath}`);
@@ -161,6 +190,8 @@ async function enhance(file: string) {
   addDashboardQuickGuide(dashboard, file);
   if (file === "pro-daily-sales-stock-tracker.xlsx") addDateRangeKpiFilters(dashboard, "sales");
   if (file === "pro-business-expense-gst-tracker.xlsx") addDateRangeKpiFilters(dashboard, "expense");
+  if (file === "pro-customer-credit-aging-ledger.xlsx") addPortfolioInsightStrip(dashboard, "credit");
+  if (file === "pro-multi-loan-emi-planner.xlsx") addPortfolioInsightStrip(dashboard, "loan");
 
   for (const ws of wb.worksheets) {
     if (ws.name === "Start Here" || /dashboard/i.test(ws.name)) continue;
