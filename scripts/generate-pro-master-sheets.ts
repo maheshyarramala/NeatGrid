@@ -1654,7 +1654,7 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
 
   // TAB 1: Executive Visual Dashboard
   const dash = wb.addWorksheet("Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  paintDashboardCanvas(dash, 70);
+  paintDashboardCanvas(dash, 78);
   styleDashBanner(
     dash,
     "Business Expense, Budget Control & Input GST Dashboard",
@@ -1854,8 +1854,8 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   const log = wb.addWorksheet("Expense Log");
   log.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(log, "Daily Business Expense & Input GST Log", "Pick Category & Account from dropdowns, enter Base Amount and GST Rate %. Column L ranks bills dynamically for the Dashboard.", "L");
-  styleTableHeader(log.getRow(4), 1, 14, COLORS.indigo);
-  ["Date", "Vendor", "Description", "Category", "Account (How Paid)", "Base Amount", "GST Rate %", "GST Amount", "Total Outflow", "GST Claimable", "Invoice #", "Spend Rank", "Potential ITC", "ITC Review"].forEach(
+  styleTableHeader(log.getRow(4), 1, 17, COLORS.indigo);
+  ["Date", "Vendor", "Description", "Category", "Account (How Paid)", "Base Amount", "GST Rate %", "GST Amount", "Total Outflow", "GST Claimable", "Invoice #", "Spend Rank", "Potential ITC", "ITC Review", "Bill Outlier", "Category Budget Alert", "Review Alert"].forEach(
     (h, i) => (log.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 300; i++) {
@@ -1883,6 +1883,9 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     row.getCell(12).value = { formula: `IF(OR(B${rIdx}="",I${rIdx}<=0),"",COUNTIFS($I$5:$I$304,">"&I${rIdx},$B$5:$B$304,"<>")+COUNTIFS($I$5:I${rIdx},I${rIdx},$B$5:B${rIdx},"<>"))`, result: spendRank };
     row.getCell(13).value = { formula: 'IF(AND(J'+rIdx+'="Yes",H'+rIdx+'>0),H'+rIdx+',0)', result: s && s[7] === "Yes" ? s[5] * s[6] : 0 };
     row.getCell(14).value = { formula: 'IF(H'+rIdx+'<=0,"No GST",IF(J'+rIdx+'="Yes",IF(K'+rIdx+'="","Invoice Missing","Review Eligible"),"Not Claimable"))', result: !s || s[5] * s[6] <= 0 ? "No GST" : s[7] === "Yes" ? (s[8] ? "Review Eligible" : "Invoice Missing") : "Not Claimable" };
+    row.getCell(15).value = { formula: `IF(OR(B${rIdx}="",I${rIdx}<=0),"",IF(I${rIdx}>2*AVERAGEIF($I$5:$I$304,">0",$I$5:$I$304),"Unusually High","Normal"))`, result: s ? (s[5] * (1 + s[6]) > 2 * totalSpend / sampleExp.length ? "Unusually High" : "Normal") : "" };
+    row.getCell(16).value = { formula: `IF(OR(D${rIdx}="",I${rIdx}<=0),"",IF(SUMIFS($I$5:$I$304,$D$5:$D$304,D${rIdx})>IFERROR(INDEX('Budget & GST Summary'!$B$5:$B$13,MATCH(D${rIdx},'Budget & GST Summary'!$A$5:$A$13,0)),0),"Over Budget","Within Budget"))`, result: s ? (sampleExp.filter(e=>e[3]===s[3]).reduce((a,e)=>a+e[5]*(1+e[6]),0) > (cats.find(c=>c[0]===s[3])?.[1] ?? 0) ? "Over Budget" : "Within Budget") : "" };
+    row.getCell(17).value = { formula: `IF(OR(O${rIdx}="Unusually High",P${rIdx}="Over Budget"),"Review","Normal")`, result: s && (s[5]*(1+s[6]) > 2*totalSpend/sampleExp.length || sampleExp.filter(e=>e[3]===s[3]).reduce((a,e)=>a+e[5]*(1+e[6]),0) > (cats.find(c=>c[0]===s[3])?.[1] ?? 0)) ? "Review" : s ? "Normal" : "" };
     row.getCell(4).dataValidation = { type: "list", allowBlank: true, formulae: ["='Budget & GST Summary'!$A$5:$A$13"] };
     row.getCell(5).dataValidation = { type: "list", allowBlank: true, formulae: ['"Business Bank,UPI Wallet,Cash Till,Business Card"'] };
     row.getCell(10).dataValidation = { type: "list", allowBlank: true, formulae: ['"Yes,No"'] };
@@ -1900,8 +1903,11 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     styleDataCell(row.getCell(12), { numFmt: INT_FMT, align: "center", textColor: COLORS.textMuted });
     styleDataCell(row.getCell(13), { numFmt: INR_FMT, align: "right", bold: true });
     styleDataCell(row.getCell(14), { align: "center", bold: true });
+    styleDataCell(row.getCell(15), { align: "center", bold: true });
+    styleDataCell(row.getCell(16), { align: "center", bold: true });
+    styleDataCell(row.getCell(17), { align: "center", bold: true });
   }
-  [14, 22, 26, 22, 19, 14, 12, 13, 15, 13, 14, 12, 15, 19].forEach((w, i) => (log.getColumn(i + 1).width = w));
+  [14, 22, 26, 22, 19, 14, 12, 13, 15, 13, 14, 12, 15, 19, 18, 20, 15].forEach((w, i) => (log.getColumn(i + 1).width = w));
 
   // Dynamic individual-bill ranking and budget warning dashboard.
   styleSummaryPanelHeader(dash, 2, 16, "B", "P", 50, "Highest Individual Expenses & Spend Alerts");
@@ -1991,6 +1997,26 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     styleDataCell(dash.getCell("G" + r), { numFmt: idx < 3 ? INR_FMT : INT_FMT, align: "right", bold: true });
     styleDataCell(dash.getCell("K" + r), {});
     dash.getRow(r).height = 22;
+  });
+
+  styleSummaryPanelHeader(dash, 2, 16, "B", "P", 72, "Expense Anomaly Detection — Review Before Month-End");
+  const anomalyRows = [
+    ["Unusually high bills", 'COUNTIF(\'Expense Log\'!$O$5:$O$304,"Unusually High")', sampleExp.filter(e=>e[5]*(1+e[6]) > 2*totalSpend/sampleExp.length).length, "Bills more than 2× the average logged bill"],
+    ["Over-budget category entries", 'COUNTIF(\'Expense Log\'!$P$5:$P$304,"Over Budget")', sampleExp.filter(e=>sampleExp.filter(x=>x[3]===e[3]).reduce((a,x)=>a+x[5]*(1+x[6]),0) > (cats.find(c=>c[0]===e[3])?.[1] ?? 0)).length, "Category total is above its budget"],
+    ["Bills needing review", 'COUNTIF(\'Expense Log\'!$Q$5:$Q$304,"Review")', sampleExp.filter(e=>e[5]*(1+e[6]) > 2*totalSpend/sampleExp.length || sampleExp.filter(x=>x[3]===e[3]).reduce((a,x)=>a+x[5]*(1+x[6]),0) > (cats.find(c=>c[0]===e[3])?.[1] ?? 0)).length, "Check amount, category and supporting bill"],
+  ];
+  anomalyRows.forEach(([label, formula, result, note], idx) => {
+    const r = 73 + idx;
+    dash.mergeCells("B" + r + ":F" + r);
+    dash.mergeCells("G" + r + ":H" + r);
+    dash.mergeCells("I" + r + ":P" + r);
+    dash.getCell("B" + r).value = label;
+    dash.getCell("G" + r).value = { formula, result };
+    dash.getCell("I" + r).value = note;
+    styleDataCell(dash.getCell("B" + r), { bold: true });
+    styleDataCell(dash.getCell("G" + r), { numFmt: INT_FMT, align: "center", bold: true });
+    styleDataCell(dash.getCell("I" + r), {});
+    dash.getRow(r).height = 23;
   });
 
   addInstructionsSheet(wb, "Pro Business Expense & GST Tracker", [
