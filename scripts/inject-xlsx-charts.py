@@ -247,10 +247,38 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
             + "</Relationships>"
         )
 
-    sheet1_rels_path = os.path.join(sheet_rels_dir, "sheet1.xml.rels")
-    if os.path.exists(sheet1_rels_path):
-        ET.register_namespace("", NS_REL)
-        tree = ET.parse(sheet1_rels_path)
+    # Resolve the actual dashboard worksheet by its workbook sheet name.
+    # "Start Here" is inserted before the dashboard during polishing, so the
+    # dashboard is not guaranteed to be sheet1.xml.
+    import posixpath
+    wb_xml_path = os.path.join(tmp_dir, "xl", "workbook.xml")
+    wb_rels_path = os.path.join(tmp_dir, "xl", "_rels", "workbook.xml.rels")
+    ET.register_namespace("", NS_REL)
+    ET.register_namespace("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
+    wb_tree = ET.parse(wb_xml_path)
+    wb_root = wb_tree.getroot()
+    rel_tree = ET.parse(wb_rels_path)
+    rel_root = rel_tree.getroot()
+    rel_map = {el.attrib.get("Id"): el.attrib.get("Target") for el in rel_root}
+    main_ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    sheets = wb_root.find("m:sheets", main_ns)
+    dashboard_sheet = next(
+        (el for el in list(sheets or []) if "dashboard" in el.attrib.get("name", "").lower()),
+        None,
+    )
+    if dashboard_sheet is None:
+        raise ValueError(f"No dashboard worksheet found in {os.path.basename(xlsx_path)}")
+    sheet_rid = dashboard_sheet.attrib.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+    sheet_target = rel_map.get(sheet_rid)
+    if not sheet_target:
+        raise ValueError(f"Missing worksheet relationship for dashboard in {os.path.basename(xlsx_path)}")
+    sheet_part = posixpath.normpath(posixpath.join("xl", sheet_target))
+    sheet_path = os.path.join(tmp_dir, *sheet_part.split("/"))
+    sheet_filename = os.path.basename(sheet_part)
+    sheet_rels_path = os.path.join(sheet_rels_dir, f"{sheet_filename}.rels")
+
+    if os.path.exists(sheet_rels_path):
+        tree = ET.parse(sheet_rels_path)
         root = tree.getroot()
         existing_ids = {el.attrib.get("Id", "") for el in root}
         next_num = 1
@@ -262,10 +290,10 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
             "Type": DRAWING_REL_TYPE,
             "Target": "../drawings/drawing1.xml",
         })
-        tree.write(sheet1_rels_path, encoding="utf-8", xml_declaration=True)
+        tree.write(sheet_rels_path, encoding="utf-8", xml_declaration=True)
     else:
         drawing_rid = "rId1"
-        with open(sheet1_rels_path, "w", encoding="utf-8") as f:
+        with open(sheet_rels_path, "w", encoding="utf-8") as f:
             f.write(
                 f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 f'<Relationships xmlns="{NS_REL}">'
@@ -273,14 +301,13 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
                 f"</Relationships>"
             )
 
-    sheet1_path = os.path.join(tmp_dir, "xl", "worksheets", "sheet1.xml")
-    with open(sheet1_path, "r", encoding="utf-8") as f:
-        s1_xml = f.read()
+    with open(sheet_path, "r", encoding="utf-8") as f:
+        sheet_xml = f.read()
     drawing_tag = f'<drawing r:id="{drawing_rid}"/>'
-    if "<drawing " not in s1_xml:
-        s1_xml = s1_xml.replace("</worksheet>", f"{drawing_tag}</worksheet>")
-        with open(sheet1_path, "w", encoding="utf-8") as f:
-            f.write(s1_xml)
+    if "<drawing " not in sheet_xml:
+        sheet_xml = sheet_xml.replace("</worksheet>", f"{drawing_tag}</worksheet>")
+        with open(sheet_path, "w", encoding="utf-8") as f:
+            f.write(sheet_xml)
 
     ct_path = os.path.join(tmp_dir, "[Content_Types].xml")
     ET.register_namespace("", NS_CT)
