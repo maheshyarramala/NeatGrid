@@ -44,3 +44,21 @@ Pick whichever format the customer requested in their WhatsApp order message:
 ## Free Starters vs. Paid Pro Masters
 - Your **4 Free Starter Templates** are already live inside `public/downloads/` and download automatically when visitors click **Free Templates** on your website.
 - Your **4 Pro Master Files** stay private in `master-sheets/` for fulfillment after payment/enquiry—or upload them to Razorpay Payment Pages / Gumroad and paste those checkout URLs into `src/config/siteConfig.ts` for automatic instant delivery.
+
+
+---
+
+## Premium Workbook Experience
+
+All four Pro master workbooks now include a **Start Here** sheet with a product-specific setup sequence, worksheet navigation links, and the input/formula cell color key. The dashboard remains the opening sheet. Dashboard zoom, print layout, worksheet tab colors, workbook metadata, and automatic recalculation settings are standardized by the workbook polish step.
+
+### Regenerate and validate the Pro workbooks
+
+Run:
+
+```bash
+bun run sheets:generate
+bun run sheets:validate
+```
+
+The generation command rebuilds all four ExcelJS workbooks, injects native Excel charts, then applies the shared Start Here and usability layer. Structural validation checks workbook ZIP integrity, required dashboard/Start Here sheets, native chart XML and formula presence. It does not replace calculation testing in Microsoft Excel or Google Sheets.
