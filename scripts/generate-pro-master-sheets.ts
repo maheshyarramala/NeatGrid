@@ -1654,7 +1654,7 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
 
   // TAB 1: Executive Visual Dashboard
   const dash = wb.addWorksheet("Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  paintDashboardCanvas(dash, 62);
+  paintDashboardCanvas(dash, 70);
   styleDashBanner(
     dash,
     "Business Expense, Budget Control & Input GST Dashboard",
@@ -1975,9 +1975,9 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   const gstPanelRows = [
     ["Total GST recorded", "SUM('Expense Log'!$H$5:$H$304)", totalGst, "All recorded GST"],
     ["Potential claimable ITC", "SUM('Expense Log'!$M$5:$M$304)", sampleExp.filter((e) => e[7] === "Yes").reduce((a, e) => a + e[5] * e[6], 0), "Marked Yes — verify eligibility"],
-    ["Non-claimable GST", "SUMIFS('Expense Log'!$H$5:$H$304,'Expense Log'!$J$5:$J$304,"No")", sampleExp.filter((e) => e[7] === "No").reduce((a, e) => a + e[5] * e[6], 0), "Marked No"],
-    ["Potential ITC bills", "COUNTIFS('Expense Log'!$J$5:$J$304,"Yes",'Expense Log'!$H$5:$H$304,">0")", sampleExp.filter((e) => e[7] === "Yes" && e[5] * e[6] > 0).length, "GST-bearing bills marked Yes"],
-    ["Missing invoice references", "COUNTIFS('Expense Log'!$J$5:$J$304,"Yes",'Expense Log'!$H$5:$H$304,">0",'Expense Log'!$K$5:$K$304,"")", sampleExp.filter((e) => e[7] === "Yes" && e[5] * e[6] > 0 && !e[8]).length, "Enter invoice # before review"],
+    ["Non-claimable GST", `SUMIFS('Expense Log'!$H$5:$H$304,'Expense Log'!$J$5:$J$304,"No")`, sampleExp.filter((e) => e[7] === "No").reduce((a, e) => a + e[5] * e[6], 0), "Marked No"],
+    ["Potential ITC bills", `COUNTIFS('Expense Log'!$J$5:$J$304,"Yes",'Expense Log'!$H$5:$H$304,">0")`, sampleExp.filter((e) => e[7] === "Yes" && e[5] * e[6] > 0).length, "GST-bearing bills marked Yes"],
+    ["Missing invoice references", `COUNTIFS('Expense Log'!$J$5:$J$304,"Yes",'Expense Log'!$H$5:$H$304,">0",'Expense Log'!$K$5:$K$304,"")`, sampleExp.filter((e) => e[7] === "Yes" && e[5] * e[6] > 0 && !e[8]).length, "Enter invoice # before review"],
   ];
   gstPanelRows.forEach(([label, formula, result, note], idx) => {
     const r = 65 + idx;
