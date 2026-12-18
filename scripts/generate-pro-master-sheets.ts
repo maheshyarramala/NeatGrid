@@ -1292,7 +1292,12 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     dash.getRow(r).getCell(5).value = { formula: `'Customer Directory'!E${srcR}`, result: custRow[4] };
     dash.getRow(r).getCell(6).value = { formula: `'Customer Directory'!G${srcR}`, result: paid };
     dash.getRow(r).getCell(7).value = { formula: `'Customer Directory'!H${srcR}`, result: bal };
-    dash.getRow(r).getCell(8).value = { formula: `'Customer Directory'!J${srcR}`, result: st };
+    const limitExceeded = custRow[4] > 0 && bal > custRow[4];
+    const riskStatus = limitExceeded ? "OVER LIMIT" : st;
+    dash.getRow(r).getCell(8).value = {
+      formula: `IF('Customer Directory'!K${srcR}="OVER LIMIT","OVER LIMIT",'Customer Directory'!J${srcR})`,
+      result: riskStatus,
+    };
     styleDataCell(dash.getRow(r).getCell(2), { bold: true });
     styleDataCell(dash.getRow(r).getCell(3), {});
     styleDataCell(dash.getRow(r).getCell(4), {});
@@ -1302,8 +1307,8 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     styleDataCell(dash.getRow(r).getCell(8), {
       align: "center",
       bold: true,
-      bg: bal <= 0 ? COLORS.greenSoft : COLORS.amberSoft,
-      textColor: bal <= 0 ? COLORS.greenText : COLORS.amberText,
+      bg: limitExceeded ? COLORS.redSoft : bal <= 0 ? COLORS.greenSoft : COLORS.amberSoft,
+      textColor: limitExceeded ? COLORS.redText : bal <= 0 ? COLORS.greenText : COLORS.amberText,
     });
   });
 
