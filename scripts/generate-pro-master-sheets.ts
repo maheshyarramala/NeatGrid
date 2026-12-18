@@ -466,34 +466,44 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     const r = 42 + i;
     const srcR = 5 + i;
     dash.getRow(r).height = 20;
-    const s = sampleLoans[i] ?? ["", "", 0, 0, 0, 0];
-    const loanPays = samplePayments.filter((p) => p[2] === s[0]);
-    const paidSum = loanPays.reduce((a, b) => a + b[7], 0);
-    const prinSum = loanPays.reduce((a, b) => a + b[8], 0);
+    const rankedLoans = sampleLoans
+      .map((loan) => {
+        const payments = samplePayments.filter((p) => p[2] === loan[0]);
+        const paid = payments.reduce((a, b) => a + b[7], 0);
+        const principalPaid = payments.reduce((a, b) => a + b[8], 0);
+        return { loan, paid, remaining: Math.max(0, loan[2] - principalPaid) };
+      })
+      .filter((item) => item.remaining > 0)
+      .sort((a, b) => b.remaining - a.remaining);
+    const ranked = rankedLoans[i];
+    const s = ranked?.loan ?? ["", "", 0, 0, 0, 0];
+    const paidSum = ranked?.paid ?? 0;
+    const prinSum = s[2] - (ranked?.remaining ?? 0);
+    const srcR = ranked ? sampleLoans.findIndex((loan) => loan[0] === s[0]) + 5 : 5;
 
     dash.mergeCells(`B${r}:C${r}`);
     dash.mergeCells(`E${r}:F${r}`);
 
     const cName = dash.getRow(r).getCell(2);
-    cName.value = { formula: `'Loan Portfolio'!A${srcR}`, result: s[0] };
+    cName.value = { formula: `IFERROR(INDEX('Loan Portfolio'!$A$5:$A$10,MATCH(${i+1},'Loan Portfolio'!$N$5:$N$10,0)),"")`, result: s[0] };
     styleDataCell(cName, { bold: true });
     styleDataCell(dash.getRow(r).getCell(3), { bold: true });
 
     const cPrin = dash.getRow(r).getCell(4);
-    cPrin.value = { formula: `'Loan Portfolio'!C${srcR}`, result: s[2] };
+    cPrin.value = { formula: `IFERROR(INDEX('Loan Portfolio'!$C$5:$C$10,MATCH(${i+1},'Loan Portfolio'!$N$5:$N$10,0)),0)`, result: s[2] };
     styleDataCell(cPrin, { numFmt: INR_FMT, align: "right" });
 
     const cPaid = dash.getRow(r).getCell(5);
-    cPaid.value = { formula: `'Loan Portfolio'!I${srcR}`, result: paidSum };
+    cPaid.value = { formula: `IFERROR(INDEX('Loan Portfolio'!$I$5:$I$10,MATCH(${i+1},'Loan Portfolio'!$N$5:$N$10,0)),0)`, result: paidSum };
     styleDataCell(cPaid, { numFmt: INR_FMT, align: "right" });
     styleDataCell(dash.getRow(r).getCell(6), { numFmt: INR_FMT, align: "right" });
 
     const cRem = dash.getRow(r).getCell(7);
-    cRem.value = { formula: `'Loan Portfolio'!L${srcR}`, result: s[2] - prinSum };
+    cRem.value = { formula: `IFERROR(INDEX('Loan Portfolio'!$L$5:$L$10,MATCH(${i+1},'Loan Portfolio'!$N$5:$N$10,0)),0)`, result: ranked?.remaining ?? 0 };
     styleDataCell(cRem, { numFmt: INR_FMT, align: "right", bold: true });
 
     const cPct = dash.getRow(r).getCell(8);
-    cPct.value = { formula: `'Loan Portfolio'!M${srcR}`, result: s[2] > 0 ? prinSum / s[2] : 0 };
+    cPct.value = { formula: `IFERROR(INDEX('Loan Portfolio'!$M$5:$M$10,MATCH(${i+1},'Loan Portfolio'!$N$5:$N$10,0)),0)`, result: s[2] > 0 ? prinSum / s[2] : 0 };
     styleDataCell(cPct, { numFmt: PCT_FMT, align: "right", bold: true, textColor: COLORS.greenText, bg: COLORS.greenSoft });
   }
 
@@ -545,11 +555,11 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     "Edit light-blue loan cells in rows 5–10. Payment totals, How-We-Paid mode splits, and monthly trends update from Payment History.",
     "M"
   );
-  styleTableHeader(port.getRow(4), 1, 13, COLORS.navyMid);
+  styleTableHeader(port.getRow(4), 1, 14, COLORS.navyMid);
   [
     "Loan Name", "Lender", "Principal", "Rate %", "Tenure (Mo)", "Std EMI",
     "Extra / Mo", "# Payments", "Total Paid", "Principal Repaid", "Interest Paid",
-    "Remaining Balance", "% Repaid",
+    "Remaining Balance", "% Repaid", "Outstanding Rank",
   ].forEach((h, i) => (port.getRow(4).getCell(i + 1).value = h));
 
   for (let i = 0; i < 6; i++) {
@@ -581,6 +591,18 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     row.getCell(11).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$J$5:$J$400,'Payment History'!$C$5:$C$400,A${rIdx}))`, result: intSum };
     row.getCell(12).value = { formula: `IF(C${rIdx}<=0,0,MAX(0,C${rIdx}-J${rIdx}))`, result: s ? Math.max(0, s[2] - prinSum) : 0 };
     row.getCell(13).value = { formula: `IFERROR(J${rIdx}/C${rIdx},0)`, result: s && s[2] > 0 ? prinSum / s[2] : 0 };
+    row.getCell(14).value = {
+      formula: `IF(OR(A${rIdx}="",L${rIdx}<=0),"",COUNTIFS($L$5:$L$10,">"&L${rIdx},$A$5:$A$10,"<>")+COUNTIFS($L$5:L${rIdx},L${rIdx},$A$5:A${rIdx},"<>"))`,
+      result: s && Math.max(0, s[2] - prinSum) > 0
+        ? sampleLoans.filter((loan, j) => {
+            if (!loan) return false;
+            const principalPaid = samplePayments.filter((p) => p[2] === loan[0]).reduce((a, b) => a + b[8], 0);
+            const balance = Math.max(0, loan[2] - principalPaid);
+            const currentBalance = Math.max(0, s[2] - prinSum);
+            return balance > currentBalance || (balance === currentBalance && j <= i);
+          }).length
+        : "",
+    };
 
     styleDataCell(row.getCell(1), { isInput: true, bold: true });
     styleDataCell(row.getCell(2), { isInput: true });
@@ -595,6 +617,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(row.getCell(11), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(12), { numFmt: INR_FMT, align: "right", bold: true });
     styleDataCell(row.getCell(13), { numFmt: PCT_FMT, align: "right", bold: true });
+    styleDataCell(row.getCell(14), { numFmt: INT_FMT, align: "center" });
   }
 
   // How We Paid Mode Breakdown (A15:D21)
@@ -660,7 +683,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right", bold: true });
   }
-  [24, 15, 15, 11, 12, 13, 13, 12, 14, 15, 14, 16, 11].forEach((w, i) => (port.getColumn(i + 1).width = w));
+  [24, 15, 15, 11, 12, 13, 13, 12, 14, 15, 14, 16, 11, 15].forEach((w, i) => (port.getColumn(i + 1).width = w));
 
   // TAB 3: Payment History
   const hist = wb.addWorksheet("Payment History", { properties: { tabColor: { argb: COLORS.teal } } });
