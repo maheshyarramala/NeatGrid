@@ -74,7 +74,7 @@ async function polish(file: string) {
   dashboard.views = [{ showGridLines: false, zoomScale: 85, zoomScaleNormal: 100, state: "normal" }];
   dashboard.properties.tabColor = C.emerald;
   dashboard.pageSetup = { ...dashboard.pageSetup, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 1, paperSize: 9, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.15, footer: 0.15 } };
-  dashboard.headerFooter = { oddHeader: '&C&"Aptos,Bold"NeatGrid | ${guide.title}', oddFooter: "&LConfidential workbook&RPage &P of &N" };
+  dashboard.headerFooter = { oddHeader: `&C&"Aptos,Bold"NeatGrid | ${guide.title}`, oddFooter: "&LConfidential workbook&RPage &P of &N" };
 
   const welcome = workbook.getWorksheet("Start Here") ?? workbook.addWorksheet("Start Here");
   welcome.position = 1;
