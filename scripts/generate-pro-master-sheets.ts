@@ -1881,6 +1881,8 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
         + sampleExp.slice(0, i + 1).filter((e) => e[5] * (1 + e[6]) === s[5] * (1 + s[6])).length
       : "";
     row.getCell(12).value = { formula: `IF(OR(B${rIdx}="",I${rIdx}<=0),"",COUNTIFS($I$5:$I$304,">"&I${rIdx},$B$5:$B$304,"<>")+COUNTIFS($I$5:I${rIdx},I${rIdx},$B$5:B${rIdx},"<>"))`, result: spendRank };
+    row.getCell(13).value = { formula: 'IF(AND(J'+rIdx+'="Yes",H'+rIdx+'>0),H'+rIdx+',0)', result: s && s[7] === "Yes" ? s[5] * s[6] : 0 };
+    row.getCell(14).value = { formula: 'IF(H'+rIdx+'<=0,"No GST",IF(J'+rIdx+'="Yes",IF(K'+rIdx+'="","Invoice Missing","Review Eligible"),"Not Claimable"))', result: !s || s[5] * s[6] <= 0 ? "No GST" : s[7] === "Yes" ? (s[8] ? "Review Eligible" : "Invoice Missing") : "Not Claimable" };
     row.getCell(4).dataValidation = { type: "list", allowBlank: true, formulae: ["='Budget & GST Summary'!$A$5:$A$13"] };
     row.getCell(5).dataValidation = { type: "list", allowBlank: true, formulae: ['"Business Bank,UPI Wallet,Cash Till,Business Card"'] };
     row.getCell(10).dataValidation = { type: "list", allowBlank: true, formulae: ['"Yes,No"'] };
