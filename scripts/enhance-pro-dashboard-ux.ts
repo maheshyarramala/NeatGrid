@@ -105,8 +105,8 @@ function addDateRangeKpiFilters(ws: ExcelJS.Worksheet, kind: "sales" | "expense"
   to.value = new Date(Date.UTC(2026, 11, 31));
   from.style = inputStyle;
   to.style = inputStyle;
-  from.dataValidation = { type: "date", operator: "between", formulae: [new Date(Date.UTC(2020, 0, 1)), new Date(Date.UTC(2035, 11, 31))], allowBlank: false, showErrorMessage: true, errorTitle: "Invalid date", error: "Enter a date between 2020 and 2035." };
-  to.dataValidation = { type: "date", operator: "between", formulae: [new Date(Date.UTC(2020, 0, 1)), new Date(Date.UTC(2035, 11, 31))], allowBlank: false, showErrorMessage: true, errorTitle: "Invalid date", error: "Enter a date between 2020 and 2035." };
+  from.dataValidation = { type: "date", operator: "between", formulae: ["DATE(2020,1,1)", "DATE(2035,12,31)"], allowBlank: false, showErrorMessage: true, errorTitle: "Invalid date", error: "Enter a date between 2020 and 2035." };
+  to.dataValidation = { type: "date", operator: "between", formulae: ["DATE(2020,1,1)", "DATE(2035,12,31)"], allowBlank: false, showErrorMessage: true, errorTitle: "Invalid date", error: "Enter a date between 2020 and 2035." };
 
   const periodNote = ws.getCell("J4");
   periodNote.value = "DATE FILTER APPLIES TO KPI CARDS";
@@ -129,7 +129,7 @@ function addDateRangeKpiFilters(ws: ExcelJS.Worksheet, kind: "sales" | "expense"
     setFormula("J7", 'SUMIFS(\'Purchases & Expenses\'!$H$5:$H$500,\'Purchases & Expenses\'!$A$5:$A$500,">="&$C$4,\'Purchases & Expenses\'!$A$5:$A$500,"<="&$G$4)');
     setFormula("N7", "B7-J7");
     ws.getCell("F6").value = "DIGITAL SALES IN PERIOD";
-    ws.getCell("B8").value = { formula: 'COUNTIFS(\'Daily Sales\'!$A$5:$A$500,">="&$C$4,\'Daily Sales\'!$A$5:$A$500,"<="&$G$4)', result: cached("B8") };
+    ws.getCell("B8").value = { formula: 'COUNTIFS(\\'Daily Sales\\'!$A$5:$A$500,">="&$C$4,\\'Daily Sales\\'!$A$5:$A$500,"<="&$G$4)&" bills in period"', result: "Bills in selected period" };
     ws.getCell("J8").value = { formula: 'COUNTIFS(\'Purchases & Expenses\'!$A$5:$A$500,">="&$C$4,\'Purchases & Expenses\'!$A$5:$A$500,"<="&$G$4)&" outflow bills in period"', result: "Outflow bills in selected period" };
   } else {
     setFormula("B7", 'SUMIFS(\'Expense Log\'!$I$5:$I$500,\'Expense Log\'!$A$5:$A$500,">="&$C$4,\'Expense Log\'!$A$5:$A$500,"<="&$G$4)');
