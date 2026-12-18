@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "sheets:generate": "tsx scripts/generate-pro-master-sheets.ts && tsx scripts/polish-pro-workbooks.ts && python scripts/inject-xlsx-charts.py",
+    "sheets:generate": "tsx scripts/generate-pro-master-sheets.ts && tsx scripts/polish-pro-workbooks.ts && tsx scripts/enhance-pro-dashboard-ux.ts && python scripts/inject-xlsx-charts.py",
     "sheets:validate": "python scripts/validate-pro-master-sheets.py",
     "sheets:check": "bun run sheets:generate && bun run sheets:validate"
   },
