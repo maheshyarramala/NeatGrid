@@ -1014,7 +1014,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
 
   // TAB 1: Executive Visual Dashboard
   const dash = wb.addWorksheet("Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  paintDashboardCanvas(dash, 49);
+  paintDashboardCanvas(dash, 58);
   styleDashBanner(
     dash,
     "Small Business Sales, Expenses & Stock Dashboard",
@@ -1604,9 +1604,9 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
   // TAB 3: Customer Directory
   const cust = wb.addWorksheet("Customer Directory");
   cust.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(cust, "Customer Directory & Credit Limits", "Balances & overdue flags calculate live from Credit Ledger & Collection History.", "K");
-  styleTableHeader(cust.getRow(4), 1, 12, COLORS.navyMid);
-  ["Customer ID", "Customer Name", "Phone", "City", "Credit Limit", "Total Credit", "Total Paid", "Outstanding", "Overdue Bal", "Status", "Limit Check", "Outstanding Rank"].forEach(
+  styleTitleBanner(cust, "Customer Directory, Credit Risk & Follow-up Priorities", "Balances, overdue age, risk scores and collection priorities calculate live.", "Q");
+  styleTableHeader(cust.getRow(4), 1, 17, COLORS.navyMid);
+  ["Customer ID", "Customer Name", "Phone", "City", "Credit Limit", "Total Credit", "Total Paid", "Outstanding", "Overdue Bal", "Status", "Limit Check", "Outstanding Rank", "Max Days Overdue", "Risk Score", "Risk Level", "Follow-up Priority", "Follow-up Rank"].forEach(
     (h, i) => (cust.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 120; i++) {
@@ -1634,7 +1634,23 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
       const otherPaid = sampleCollections.filter((col) => col[3] === other[0]).reduce((a, b) => a + b[5], 0);
       return otherCredit - otherPaid > cred - paid || (otherCredit - otherPaid === cred - paid && j <= i);
     }).length : "";
-    row.getCell(12).value = { formula: `IF(OR(A${rIdx}="",H${rIdx}<=0),"",COUNTIFS($H$5:$H$124,">"&H${rIdx},$A$5:$A$124,"<>")+COUNTIFS($H$5:H${rIdx},H${rIdx},$A$5:A${rIdx},"<>"))`, result: outstandingRank };
+    row.getCell(12).value = { formula: 'IF(OR(A'+rIdx+'="",H'+rIdx+'<=0),"",COUNTIFS($H$5:$H$124,">"&H'+rIdx+',$A$5:$A$124,"<>")+COUNTIFS($H$5:H'+rIdx+',H'+rIdx+',$A$5:A'+rIdx+',"<>"))', result: outstandingRank };
+    const maxDaysOverdue = c ? Math.max(0, ...sampleInvoices.filter((iv) => iv[1] === c[0]).map((iv) => {
+      const paidForInvoice = sampleCollections.filter((col) => col[2] === iv[0]).reduce((a, col) => a + col[5], 0);
+      return iv[4] - paidForInvoice > 0 && iv[3] < new Date() ? Math.floor((Date.now() - iv[3].getTime()) / 86400000) : 0;
+    })) : 0;
+    const overdueBalance = c ? sampleInvoices.filter((iv) => iv[1] === c[0]).reduce((sum, iv) => {
+      const paidForInvoice = sampleCollections.filter((col) => col[2] === iv[0]).reduce((a, col) => a + col[5], 0);
+      return sum + (iv[4] - paidForInvoice > 0 && iv[3] < new Date() ? iv[4] - paidForInvoice : 0);
+    }, 0) : 0;
+    const riskScore = c ? Math.min(100, (maxDaysOverdue >= 60 ? 45 : maxDaysOverdue >= 31 ? 30 : maxDaysOverdue > 0 ? 15 : 0) + (overdueBalance > 0 ? 20 : 0) + (c[4] > 0 && cred - paid > c[4] ? 25 : 0) + (cred - paid > 0 && overdueBalance / (cred - paid) >= 0.5 ? 10 : 0)) : 0;
+    const riskLevel = riskScore >= 60 ? "High" : riskScore >= 30 ? "Medium" : riskScore > 0 ? "Low" : "Current";
+    const followUp = maxDaysOverdue >= 60 || riskLevel === "High" ? "Urgent — Call Today" : maxDaysOverdue >= 31 || riskLevel === "Medium" ? "Call Within 3 Days" : maxDaysOverdue > 0 ? "Send Reminder" : "No Action";
+    row.getCell(13).value = { formula: 'IF(A'+rIdx+'="","",MAXIFS(\\'Credit Ledger\\'!$I$5:$I$304,\\'Credit Ledger\\'!$B$5:$B$304,A'+rIdx+'))', result: maxDaysOverdue };
+    row.getCell(14).value = { formula: 'IF(A'+rIdx+'="","",MIN(100,IF(M'+rIdx+'>=60,45,IF(M'+rIdx+'>=31,30,IF(M'+rIdx+'>0,15,0)))+IF(I'+rIdx+'>0,20,0)+IF(AND(E'+rIdx+'>0,H'+rIdx+'>E'+rIdx+'),25,0)+IF(AND(H'+rIdx+'>0,I'+rIdx+'/H'+rIdx+'>=0.5),10,0)))', result: riskScore };
+    row.getCell(15).value = { formula: 'IF(A'+rIdx+'="","",IF(N'+rIdx+'>=60,"High",IF(N'+rIdx+'>=30,"Medium",IF(N'+rIdx+'>0,"Low","Current"))))', result: riskLevel };
+    row.getCell(16).value = { formula: 'IF(A'+rIdx+'="","",IF(OR(M'+rIdx+'>=60,O'+rIdx+'="High"),"Urgent — Call Today",IF(OR(M'+rIdx+'>=31,O'+rIdx+'="Medium"),"Call Within 3 Days",IF(M'+rIdx+'>0,"Send Reminder","No Action"))))', result: followUp };
+    row.getCell(17).value = { formula: 'IF(OR(A'+rIdx+'="",M'+rIdx+'<=0),"",COUNTIFS($N$5:$N$124,">"&N'+rIdx+',$M$5:$M$124,">0",$A$5:$A$124,"<>")+COUNTIFS($N$5:N'+rIdx+',N'+rIdx+',$M$5:M'+rIdx+',">0",$A$5:A'+rIdx+',"<>"))', result: maxDaysOverdue > 0 ? outstandingRank : "" };
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true });
     styleDataCell(row.getCell(3), { isInput: true, align: "center" });
@@ -1647,8 +1663,13 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     styleDataCell(row.getCell(10), { align: "center", bold: true });
     styleDataCell(row.getCell(11), { align: "center", bold: true });
     styleDataCell(row.getCell(12), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(13), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(14), { numFmt: INT_FMT, align: "center", bold: true });
+    styleDataCell(row.getCell(15), { align: "center", bold: true });
+    styleDataCell(row.getCell(16), { align: "center", bold: true });
+    styleDataCell(row.getCell(17), { numFmt: INT_FMT, align: "center" });
   }
-  [13, 24, 15, 17, 14, 14, 14, 14, 14, 14, 14, 14].forEach((w, i) => (cust.getColumn(i + 1).width = w));
+  [13, 24, 15, 17, 14, 14, 14, 14, 14, 14, 14, 14, 17, 12, 13, 22, 15].forEach((w, i) => (cust.getColumn(i + 1).width = w));
 
   // TAB 4: Credit Ledger
   const ledger = wb.addWorksheet("Credit Ledger");
@@ -1676,8 +1697,10 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     row.getCell(3).value = s ? { formula: `IF(B${rIdx}="","",IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(B${rIdx},'Customer Directory'!$A$5:$A$124,0)),"Unknown"))`, result: sampleCust.find((c) => c[0] === s[1])?.[1] ?? "" } : { formula: `IF(B${rIdx}="","",IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(B${rIdx},'Customer Directory'!$A$5:$A$124,0)),"Unknown"))` };
     row.getCell(7).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Collection History'!$F$5:$F$500,'Collection History'!$C$5:$C$500,A${rIdx}))`, result: paid };
     row.getCell(8).value = { formula: `IF(F${rIdx}="",0,MAX(0,F${rIdx}-G${rIdx}))`, result: bal };
-    row.getCell(9).value = { formula: `IF(OR(E${rIdx}="",H${rIdx}<=0),0,MAX(0,TODAY()-E${rIdx}))`, result: 0 };
-    row.getCell(10).value = s ? { formula: `IF(F${rIdx}="","",IF(H${rIdx}<=0,"Settled",IF(I${rIdx}=0,"Not Due",IF(I${rIdx}<=30,"1-30 Days",IF(I${rIdx}<=60,"31-60 Days","60+ Days")))))`, result: bal <= 0 ? "Settled" : "Not Due" } : { formula: `IF(F${rIdx}="","",IF(H${rIdx}<=0,"Settled",IF(I${rIdx}=0,"Not Due",IF(I${rIdx}<=30,"1-30 Days",IF(I${rIdx}<=60,"31-60 Days","60+ Days")))))` };
+    const daysOverdue = s && bal > 0 && s[3] < new Date() ? Math.floor((Date.now() - s[3].getTime()) / 86400000) : 0;
+    const agingBucket = bal <= 0 ? "Settled" : daysOverdue === 0 ? "Not Due" : daysOverdue <= 30 ? "1-30 Days" : daysOverdue <= 60 ? "31-60 Days" : "60+ Days";
+    row.getCell(9).value = { formula: 'IF(OR(E'+rIdx+'="",H'+rIdx+'<=0),0,MAX(0,TODAY()-E'+rIdx+'))', result: daysOverdue };
+    row.getCell(10).value = s ? { formula: 'IF(F'+rIdx+'="","",IF(H'+rIdx+'<=0,"Settled",IF(I'+rIdx+'=0,"Not Due",IF(I'+rIdx+'<=30,"1-30 Days",IF(I'+rIdx+'<=60,"31-60 Days","60+ Days")))))', result: agingBucket } : { formula: 'IF(F'+rIdx+'="","",IF(H'+rIdx+'<=0,"Settled",IF(I'+rIdx+'=0,"Not Due",IF(I'+rIdx+'<=30,"1-30 Days",IF(I'+rIdx+'<=60,"31-60 Days","60+ Days")))))' };
     row.getCell(2).dataValidation = { type: "list", allowBlank: true, formulae: ["='Customer Directory'!$A$5:$A$124"] };
     styleDataCell(row.getCell(1), { isInput: true, align: "center" });
     styleDataCell(row.getCell(2), { isInput: true, align: "center" });
