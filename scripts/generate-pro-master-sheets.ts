@@ -1005,7 +1005,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(dash.getRow(r).getCell(14), { numFmt: INT_FMT, align: "right" });
     styleDataCell(dash.getRow(r).getCell(15), { numFmt: INR_FMT, align: "right", bold: true });
     styleDataCell(dash.getRow(r).getCell(16), { numFmt: INR_FMT, align: "right" });
-  });
+  }
 
   // TAB 2: Monthly Summary (Structured Chart Data Engine)
   const summ = wb.addWorksheet("Monthly Summary", { properties: { tabColor: { argb: COLORS.navyMid } } });
