@@ -924,36 +924,39 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     cc.border = BORDER_THIN;
     cc.alignment = { vertical: "middle", horizontal: c <= 4 ? "left" : c === 8 ? "center" : "right" };
   }
-  sampleSkus.forEach((sku, idx) => {
-    const r = 42 + idx;
-    const srcR = 5 + idx;
+  const sampleAlertRows = sampleSkus.map((sku, idx) => {
     const rec = samplePurchases.filter((p) => p[2] === sku[0] && p[1] === "Stock Restock").reduce((a, b) => a + b[3], 0);
     const sold = sampleSales.filter((sl) => sl[2] === sku[0]).reduce((a, b) => a + b[3], 0);
     const curr = sku[5] + rec - sold;
-    const st = curr <= 0 ? "Out of Stock" : curr <= sku[6] ? "Low Stock" : "In Stock";
-    const isAlert = st !== "In Stock";
-
+    const status = curr <= 0 ? "Out of Stock" : curr <= sku[6] ? "Low Stock" : "In Stock";
+    return { sku, idx, curr, status, orderQty: Math.max(2 * sku[6] - curr, 0) };
+  }).filter((item) => item.status !== "In Stock").sort((a, b) => a.curr - b.curr || a.idx - b.idx);
+  for (let idx = 0; idx < 5; idx++) {
+    const r = 42 + idx;
+    const sample = sampleAlertRows[idx];
+    const srcR = sample ? 5 + sample.idx : 5;
+    const rank = idx + 1;
     dash.getRow(r).height = 20;
     dash.mergeCells(`B${r}:D${r}`);
     dash.getRow(r).getCell(2).value = {
-      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","—",'Inventory & Stock'!B${srcR})`,
-      result: isAlert ? sku[1] : "—",
+      formula: `IFERROR(INDEX('Inventory & Stock'!$B$5:$B$104,MATCH(ROWS($B$42:B${r}),'Inventory & Stock'!$R$5:$R$104,0)),"—")`,
+      result: sample ? sample.sku[1] : "—",
     };
     dash.getRow(r).getCell(5).value = {
-      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","",'Inventory & Stock'!A${srcR})`,
-      result: isAlert ? sku[0] : "",
+      formula: `IFERROR(INDEX('Inventory & Stock'!$A$5:$A$104,MATCH(ROWS($B$42:B${r}),'Inventory & Stock'!$R$5:$R$104,0)),"")`,
+      result: sample?.sku[0] ?? "",
     };
     dash.getRow(r).getCell(6).value = {
-      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","",'Inventory & Stock'!I${srcR})`,
-      result: isAlert ? curr : "",
+      formula: `IFERROR(INDEX('Inventory & Stock'!$I$5:$I$104,MATCH(ROWS($B$42:B${r}),'Inventory & Stock'!$R$5:$R$104,0)),"")`,
+      result: sample?.curr ?? "",
     };
     dash.getRow(r).getCell(7).value = {
-      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","",'Inventory & Stock'!N${srcR})`,
-      result: isAlert ? Math.max(2 * sku[6] - curr, 0) : "",
+      formula: `IFERROR(INDEX('Inventory & Stock'!$N$5:$N$104,MATCH(ROWS($B$42:B${r}),'Inventory & Stock'!$R$5:$R$104,0)),"")`,
+      result: sample?.orderQty ?? "",
     };
     dash.getRow(r).getCell(8).value = {
-      formula: `IF('Inventory & Stock'!K${srcR}="In Stock","—",'Inventory & Stock'!K${srcR})`,
-      result: isAlert ? st : "—",
+      formula: `IFERROR(INDEX('Inventory & Stock'!$K$5:$K$104,MATCH(ROWS($B$42:B${r}),'Inventory & Stock'!$R$5:$R$104,0)),"—")`,
+      result: sample?.status ?? "—",
     };
     styleDataCell(dash.getRow(r).getCell(2), { bold: true });
     styleDataCell(dash.getRow(r).getCell(3), {});
@@ -964,10 +967,10 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(dash.getRow(r).getCell(8), {
       align: "center",
       bold: true,
-      bg: st === "Out of Stock" ? COLORS.redSoft : st === "Low Stock" ? COLORS.amberSoft : COLORS.slateSoft,
-      textColor: st === "Out of Stock" ? COLORS.redText : st === "Low Stock" ? COLORS.amberText : COLORS.textMuted,
+      bg: sample?.status === "Out of Stock" ? COLORS.redSoft : sample?.status === "Low Stock" ? COLORS.amberSoft : COLORS.slateSoft,
+      textColor: sample?.status === "Out of Stock" ? COLORS.redText : sample?.status === "Low Stock" ? COLORS.amberText : COLORS.textMuted,
     });
-  });
+  }
 
   styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "Top Products — Ranked by Units Sold");
   dash.getRow(41).height = 20;
@@ -1070,8 +1073,8 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   const inv = wb.addWorksheet("Inventory & Stock");
   inv.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(inv, "Inventory & SKU Stock Control", "Current Stock = Opening + Received - Sold.", "M");
-  styleTableHeader(inv.getRow(4), 1, 17, COLORS.navyMid);
-  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty", "Units Sold", "Net Sales", "Sales Rank"].forEach(
+  styleTableHeader(inv.getRow(4), 1, 18, COLORS.navyMid);
+  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty", "Units Sold", "Net Sales", "Sales Rank", "Low Stock Rank"].forEach(
     (h, i) => (inv.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 100; i++) {
@@ -1118,11 +1121,20 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     row.getCell(16).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Daily Sales'!$I$5:$I$500,'Daily Sales'!$C$5:$C$500,A${rIdx}))`, result: skuNetSales };
     const skuRank = s ? sampleSkus.filter((x, j) => { const q = sampleSales.filter((sl) => sl[2] === x[0]).reduce((sum, sl) => sum + sl[3], 0); return q > sold || (q === sold && j < i); }).length + 1 : "";
     row.getCell(17).value = { formula: `IF(A${rIdx}="","",RANK.EQ(O${rIdx},$O$5:$O$104,0)+COUNTIF($O$5:O${rIdx},O${rIdx})-1)`, result: skuRank };
+    const lowStockRank = s && statusStr !== "In Stock" ? sampleSkus.filter((x, j) => {
+      const xRec = samplePurchases.filter((p) => p[2] === x[0] && p[1] === "Stock Restock").reduce((a, b) => a + b[3], 0);
+      const xSold = sampleSales.filter((sl) => sl[2] === x[0]).reduce((a, b) => a + b[3], 0);
+      const xCurrent = x[5] + xRec - xSold;
+      const xStatus = xCurrent <= 0 ? "Out of Stock" : xCurrent <= x[6] ? "Low Stock" : "In Stock";
+      return xStatus !== "In Stock" && (xCurrent < curr || (xCurrent === curr && j <= i));
+    }).length : "";
+    row.getCell(18).value = { formula: `IF(OR(A${rIdx}="",K${rIdx}="In Stock"),"",COUNTIFS($K$5:$K$104,"<>In Stock",$K$5:$K$104,"<>",$I$5:$I$104,"<"&I${rIdx})+COUNTIFS($K$5:K${rIdx},"<>In Stock",$K$5:K${rIdx},"<>",$I$5:I${rIdx},I${rIdx}))`, result: lowStockRank };
     styleDataCell(row.getCell(15), { numFmt: INT_FMT, align: "right" });
     styleDataCell(row.getCell(16), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(17), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(18), { numFmt: INT_FMT, align: "center" });
   }
-  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18, 13, 15, 12].forEach((w, i) => (inv.getColumn(i + 1).width = w));
+  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18, 13, 15, 12, 14].forEach((w, i) => (inv.getColumn(i + 1).width = w));
 
   // TAB 4: Daily Sales
   const sales = wb.addWorksheet("Daily Sales");
