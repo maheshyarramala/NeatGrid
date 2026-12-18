@@ -1712,18 +1712,22 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     cc.border = BORDER_THIN;
     cc.alignment = { vertical: "middle", horizontal: c <= 4 ? "left" : c === 8 ? "center" : "right" };
   }
-  cats.slice(0, 6).forEach(([catName, bCap], idx) => {
+  for (let idx = 0; idx < 6; idx++) {
     const r = 42 + idx;
-    const srcR = 5 + idx;
-    const act = sampleExp.filter((e) => e[3] === catName).reduce((a, b) => a + b[5] * (1 + b[6]), 0);
-    const st = act > bCap ? "Over Budget" : act > 0.85 * bCap ? "Near Limit" : "On Track";
+    const ranked = [...cats].map(([catName, bCap]) => {
+      const act = sampleExp.filter((e) => e[3] === catName).reduce((a, b) => a + b[5] * (1 + b[6]), 0);
+      return { catName, bCap, act };
+    }).sort((a, b) => b.act - a.act);
+    const item = ranked[idx];
+    const st = item && item.act > item.bCap ? "Over Budget" : item && item.act > 0.85 * item.bCap ? "Near Limit" : "On Track";
+    const rankMatch = `MATCH(ROWS($B$42:B${r}),'Budget & GST Summary'!$G$5:$G$13,0)`;
     dash.getRow(r).height = 20;
     dash.mergeCells(`B${r}:D${r}`);
-    dash.getRow(r).getCell(2).value = { formula: `'Budget & GST Summary'!A${srcR}`, result: catName };
-    dash.getRow(r).getCell(5).value = { formula: `'Budget & GST Summary'!B${srcR}`, result: bCap };
-    dash.getRow(r).getCell(6).value = { formula: `'Budget & GST Summary'!C${srcR}`, result: act };
-    dash.getRow(r).getCell(7).value = { formula: `'Budget & GST Summary'!E${srcR}`, result: act / bCap };
-    dash.getRow(r).getCell(8).value = { formula: `'Budget & GST Summary'!F${srcR}`, result: st };
+    dash.getRow(r).getCell(2).value = { formula: `IFERROR(INDEX('Budget & GST Summary'!$A$5:$A$13,${rankMatch}),"")`, result: item?.catName ?? "" };
+    dash.getRow(r).getCell(5).value = { formula: `IFERROR(INDEX('Budget & GST Summary'!$B$5:$B$13,${rankMatch}),0)`, result: item?.bCap ?? 0 };
+    dash.getRow(r).getCell(6).value = { formula: `IFERROR(INDEX('Budget & GST Summary'!$C$5:$C$13,${rankMatch}),0)`, result: item?.act ?? 0 };
+    dash.getRow(r).getCell(7).value = { formula: `IFERROR(INDEX('Budget & GST Summary'!$E$5:$E$13,${rankMatch}),0)`, result: item && item.bCap ? item.act / item.bCap : 0 };
+    dash.getRow(r).getCell(8).value = { formula: `IFERROR(INDEX('Budget & GST Summary'!$F$5:$F$13,${rankMatch}),"")`, result: item ? st : "" };
     styleDataCell(dash.getRow(r).getCell(2), { bold: true });
     styleDataCell(dash.getRow(r).getCell(3), {});
     styleDataCell(dash.getRow(r).getCell(4), {});
@@ -1731,12 +1735,11 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     styleDataCell(dash.getRow(r).getCell(6), { numFmt: INR_FMT, align: "right", bold: true });
     styleDataCell(dash.getRow(r).getCell(7), { numFmt: PCT_FMT, align: "right" });
     styleDataCell(dash.getRow(r).getCell(8), {
-      align: "center",
-      bold: true,
+      align: "center", bold: true,
       bg: st === "Over Budget" ? COLORS.redSoft : st === "Near Limit" ? COLORS.amberSoft : COLORS.greenSoft,
       textColor: st === "Over Budget" ? COLORS.redText : st === "Near Limit" ? COLORS.amberText : COLORS.greenText,
     });
-  });
+  }
 
   styleSummaryPanelHeader(dash, 10, 16, "J", "P", 40, "Spend by Payment Account (How Paid)");
   dash.getRow(41).height = 20;
@@ -1779,8 +1782,8 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
   bgSum.views = [{ state: "frozen", ySplit: 4 }];
   styleTitleBanner(bgSum, "Category Budgets, Payment Accounts & Monthly GST Summary", "Edit Monthly Budget column B (light-blue). Charts on Dashboard read directly from this sheet.", "K");
 
-  styleTableHeader(bgSum.getRow(4), 1, 6, COLORS.navyMid);
-  ["Expense Category", "Monthly Budget", "Actual Spend", "Variance", "% Used", "Status"].forEach(
+  styleTableHeader(bgSum.getRow(4), 1, 7, COLORS.navyMid);
+  ["Expense Category", "Monthly Budget", "Actual Spend", "Variance", "% Used", "Status", "Spend Rank"].forEach(
     (h, i) => (bgSum.getRow(4).getCell(i + 1).value = h)
   );
   cats.forEach(([name, budget], idx) => {
@@ -1794,12 +1797,14 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     row.getCell(4).value = { formula: `B${rIdx}-C${rIdx}`, result: budget - act };
     row.getCell(5).value = { formula: `IFERROR(C${rIdx}/B${rIdx},0)`, result: budget > 0 ? act / budget : 0 };
     row.getCell(6).value = { formula: `IF(C${rIdx}>B${rIdx},"Over Budget",IF(C${rIdx}>0.85*B${rIdx},"Near Limit","On Track"))`, result: act > budget ? "Over Budget" : act > 0.85 * budget ? "Near Limit" : "On Track" };
+    row.getCell(7).value = { formula: `IF(OR(A${rIdx}="",C${rIdx}<=0),"",COUNTIFS($C$5:$C$13,">"&C${rIdx},$A$5:$A$13,"<>")+COUNTIFS($C$5:C${rIdx},C${rIdx},$A$5:A${rIdx},"<>"))`, result: act > 0 ? cats.map(([n]) => sampleExp.filter((e) => e[3] === n).reduce((a, b) => a + b[5] * (1 + b[6]), 0)).filter((v) => v > act).length + cats.slice(0, idx + 1).filter(([n]) => sampleExp.filter((e) => e[3] === n).reduce((a, b) => a + b[5] * (1 + b[6]), 0) === act).length : "" };
     styleDataCell(row.getCell(1), { isInput: true, bold: true });
     styleDataCell(row.getCell(2), { isInput: true, numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(3), { numFmt: INR_FMT, align: "right", bold: true });
     styleDataCell(row.getCell(4), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(5), { numFmt: PCT_FMT, align: "right" });
     styleDataCell(row.getCell(6), { align: "center", bold: true });
+    styleDataCell(row.getCell(7), { align: "center", textColor: COLORS.textMuted });
   });
 
   styleTableHeader(bgSum.getRow(4), 8, 10, COLORS.indigo);
@@ -1837,7 +1842,7 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     styleDataCell(row.getCell(9), { numFmt: INR_FMT, align: "right" });
     styleDataCell(row.getCell(10), { numFmt: INR_FMT, align: "right" });
   }
-  [24, 16, 15, 14, 11, 14, 13, 18, 13, 15, 12].forEach((w, i) => (bgSum.getColumn(i + 1).width = w));
+  [24, 16, 15, 14, 11, 14, 12, 18, 13, 15, 12].forEach((w, i) => (bgSum.getColumn(i + 1).width = w));
 
   // TAB 3: Expense Log
   const log = wb.addWorksheet("Expense Log");
