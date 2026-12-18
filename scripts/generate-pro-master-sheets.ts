@@ -1427,14 +1427,14 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     const stockoutDate = stockoutDays === null ? undefined : new Date(Date.now() + stockoutDays * 86400000);
     const purchasePlanQty = avgDaily90 > 0 ? Math.max(0, Math.ceil(avgDaily90 * (leadDays + safetyDays) - curr)) : 0;
     const forecastRisk = !s ? "" : avgDaily90 <= 0 ? "No Recent Sales" : curr <= 0 ? "Out of Stock" : curr / avgDaily90 <= leadDays ? "Stock-out Before Lead Time" : curr / avgDaily90 <= leadDays + safetyDays ? "Reorder Soon" : "Healthy";
-    row.getCell(29).value = s ? leadDays : "";
-    row.getCell(30).value = s ? safetyDays : "";
+    row.getCell(29).value = leadDays;
+    row.getCell(30).value = safetyDays;
     row.getCell(31).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",U"+rIdx+"*30)", result: s && avgDaily90 > 0 ? forecast30 : "" };
     row.getCell(32).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",U"+rIdx+"*60)", result: s && avgDaily90 > 0 ? forecast60 : "" };
     row.getCell(33).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",U"+rIdx+"*90)", result: s && avgDaily90 > 0 ? forecast90 : "" };
     row.getCell(34).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",TODAY()+ROUNDUP(MAX(0,I"+rIdx+")/U"+rIdx+",0))", result: stockoutDate };
     row.getCell(35).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",MAX(0,ROUNDUP(U"+rIdx+"*(AC"+rIdx+"+AD"+rIdx+")-I"+rIdx+",0)))", result: s && avgDaily90 > 0 ? purchasePlanQty : "" };
-    row.getCell(36).value = { formula: "IF(A"+rIdx+"=\"\",\"\",IF(U"+rIdx+"<=0,\"No Recent Sales\",IF(I"+rIdx+"<=0,\"Out of Stock\",IF(V"+rIdx+"<=AC"+rIdx+",\"Stock-out Before Lead Time\",IF(V"+rIdx+"<=AC"+rIdx+"+AD"+rIdx+",\"Reorder Soon\",\"Healthy\"))))))", result: forecastRisk };
+    row.getCell(36).value = { formula: "IF(A"+rIdx+"=\"\",\"\",IF(U"+rIdx+"<=0,\"No Recent Sales\",IF(I"+rIdx+"<=0,\"Out of Stock\",IF(V"+rIdx+"<=AC"+rIdx+",\"Stock-out Before Lead Time\",IF(V"+rIdx+"<=AC"+rIdx+"+AD"+rIdx+",\"Reorder Soon\",\"Healthy\")))))", result: forecastRisk };
     row.getCell(37).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",COUNTIFS($V$5:$V$104,\"<\"&V"+rIdx+",$U$5:$U$104,\">0\")+COUNTIFS($V$5:V"+rIdx+",V"+rIdx+",$U$5:U"+rIdx+",\">0\"))", result: s && avgDaily90 > 0 ? sampleSkus.filter((x,j) => { const xs=sampleSales.filter(sl=>sl[2]===x[0] && sl[0].getTime()>=Date.now()-90*86400000); const avg=xs.reduce((sum,sl)=>sum+sl[3],0)/90; const xrec=samplePurchases.filter(p=>p[2]===x[0]&&p[1]==="Stock Restock").reduce((sum,p)=>sum+p[3],0); const xcurr=x[5]+xrec-sampleSales.filter(sl=>sl[2]===x[0]).reduce((sum,sl)=>sum+sl[3],0); return avg>0 && (xcurr/avg<stockCover || (xcurr/avg===stockCover && j<=i)); }).length : "" };
     styleDataCell(row.getCell(29), { isInput: true, numFmt: INT_FMT, align: "center" });
     styleDataCell(row.getCell(30), { isInput: true, numFmt: INT_FMT, align: "center" });
