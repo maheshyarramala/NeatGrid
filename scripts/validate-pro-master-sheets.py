@@ -48,10 +48,12 @@ def validate_relationship_targets(archive, names):
             folder, _ = posixpath.split(rel_path)
             # A .rels file lives in a sibling _rels directory beside its source part.
             source_dir = posixpath.dirname(folder)
+        source_name = posixpath.basename(rel_path)[:-5]
+        source_part = posixpath.join(source_dir, source_name) if source_dir else source_name
         for rel in relationship_map(archive, rel_path).values():
             if rel.get("TargetMode") == "External":
                 continue
-            target = posixpath.normpath(posixpath.join(source_dir, rel["Target"]))
+            target = resolve_target(source_part, rel["Target"])
             if target not in names:
                 raise AssertionError(f"{rel_path}: broken relationship target {target}")
             checked += 1
