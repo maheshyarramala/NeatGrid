@@ -76,6 +76,69 @@ function addDashboardQuickGuide(ws: ExcelJS.Worksheet, file: string) {
   ws.getRow(row + 1).height = 20;
 }
 
+
+function addDateRangeKpiFilters(ws: ExcelJS.Worksheet, kind: "sales" | "expense") {
+  const from = ws.getCell("C4");
+  const to = ws.getCell("G4");
+  const labelStyle: Partial<ExcelJS.Style> = {
+    font: { name: "Aptos", size: 8, bold: true, color: { argb: PALETTE.muted } },
+    alignment: { vertical: "middle", horizontal: "center" },
+  };
+  const inputStyle: Partial<ExcelJS.Style> = {
+    font: { name: "Aptos", size: 9, bold: true, color: { argb: PALETTE.forest } },
+    fill: { type: "pattern", pattern: "solid", fgColor: { argb: PALETTE.input } },
+    border: {
+      top: { style: "thin", color: { argb: PALETTE.border } },
+      left: { style: "thin", color: { argb: PALETTE.border } },
+      bottom: { style: "thin", color: { argb: PALETTE.border } },
+      right: { style: "thin", color: { argb: PALETTE.border } },
+    },
+    alignment: { vertical: "middle", horizontal: "center" },
+    numFmt: "dd-mmm-yyyy",
+  };
+  ws.getRow(4).height = 25;
+  ws.getCell("B4").value = "FROM";
+  ws.getCell("F4").value = "TO";
+  ws.getCell("B4").style = labelStyle;
+  ws.getCell("F4").style = labelStyle;
+  from.value = new Date(Date.UTC(2026, 6, 1));
+  to.value = new Date(Date.UTC(2026, 11, 31));
+  from.style = inputStyle;
+  to.style = inputStyle;
+  from.dataValidation = { type: "date", operator: "between", formulae: [new Date(Date.UTC(2020, 0, 1)), new Date(Date.UTC(2035, 11, 31))], allowBlank: false, showErrorMessage: true, errorTitle: "Invalid date", error: "Enter a date between 2020 and 2035." };
+  to.dataValidation = { type: "date", operator: "between", formulae: [new Date(Date.UTC(2020, 0, 1)), new Date(Date.UTC(2035, 11, 31))], allowBlank: false, showErrorMessage: true, errorTitle: "Invalid date", error: "Enter a date between 2020 and 2035." };
+
+  const periodNote = ws.getCell("J4");
+  periodNote.value = "DATE FILTER APPLIES TO KPI CARDS";
+  periodNote.font = { name: "Aptos", size: 8, italic: true, color: { argb: PALETTE.muted } };
+  periodNote.alignment = { vertical: "middle", horizontal: "right" };
+
+  const cached = (address: string): number => {
+    const value = ws.getCell(address).value;
+    if (value && typeof value === "object" && "result" in value && typeof value.result === "number") return value.result;
+    return 0;
+  };
+  const setFormula = (address: string, formula: string) => {
+    const cell = ws.getCell(address);
+    const result = cached(address);
+    cell.value = { formula, result };
+  };
+  if (kind === "sales") {
+    setFormula("B7", 'SUMIFS(\'Daily Sales\'!$I$5:$I$500,\'Daily Sales\'!$A$5:$A$500,">="&$C$4,\'Daily Sales\'!$A$5:$A$500,"<="&$G$4)');
+    setFormula("F7", 'SUMIFS(\'Daily Sales\'!$I$5:$I$500,\'Daily Sales\'!$A$5:$A$500,">="&$C$4,\'Daily Sales\'!$A$5:$A$500,"<="&$G$4,\'Daily Sales\'!$F$5:$F$500,"UPI")+SUMIFS(\'Daily Sales\'!$I$5:$I$500,\'Daily Sales\'!$A$5:$A$500,">="&$C$4,\'Daily Sales\'!$A$5:$A$500,"<="&$G$4,\'Daily Sales\'!$F$5:$F$500,"Card")+SUMIFS(\'Daily Sales\'!$I$5:$I$500,\'Daily Sales\'!$A$5:$A$500,">="&$C$4,\'Daily Sales\'!$A$5:$A$500,"<="&$G$4,\'Daily Sales\'!$F$5:$F$500,"Bank Transfer")');
+    setFormula("J7", 'SUMIFS(\'Purchases & Expenses\'!$H$5:$H$500,\'Purchases & Expenses\'!$A$5:$A$500,">="&$C$4,\'Purchases & Expenses\'!$A$5:$A$500,"<="&$G$4)');
+    setFormula("N7", "B7-J7");
+    ws.getCell("F6").value = "DIGITAL SALES IN PERIOD";
+    ws.getCell("B8").value = { formula: 'COUNTIFS(\'Daily Sales\'!$A$5:$A$500,">="&$C$4,\'Daily Sales\'!$A$5:$A$500,"<="&$G$4)', result: cached("B8") };
+    ws.getCell("J8").value = { formula: 'COUNTIFS(\'Purchases & Expenses\'!$A$5:$A$500,">="&$C$4,\'Purchases & Expenses\'!$A$5:$A$500,"<="&$G$4)&" outflow bills in period"', result: "Outflow bills in selected period" };
+  } else {
+    setFormula("B7", 'SUMIFS(\'Expense Log\'!$I$5:$I$500,\'Expense Log\'!$A$5:$A$500,">="&$C$4,\'Expense Log\'!$A$5:$A$500,"<="&$G$4)');
+    setFormula("F7", 'SUMIFS(\'Expense Log\'!$F$5:$F$500,\'Expense Log\'!$A$5:$A$500,">="&$C$4,\'Expense Log\'!$A$5:$A$500,"<="&$G$4)');
+    setFormula("J7", 'SUMIFS(\'Expense Log\'!$H$5:$H$500,\'Expense Log\'!$A$5:$A$500,">="&$C$4,\'Expense Log\'!$A$5:$A$500,"<="&$G$4,\'Expense Log\'!$J$5:$J$500,"Yes")');
+    ws.getCell("B8").value = { formula: 'COUNTIFS(\'Expense Log\'!$A$5:$A$500,">="&$C$4,\'Expense Log\'!$A$5:$A$500,"<="&$G$4)&" vendor bills in period"', result: "Vendor bills in selected period" };
+  }
+}
+
 async function enhance(file: string) {
   const filePath = path.join(DIR, file);
   if (!fs.existsSync(filePath)) throw new Error(`Missing workbook: ${filePath}`);
@@ -96,6 +159,8 @@ async function enhance(file: string) {
     oddFooter: "&LPrivate business workbook&RPage &P of &N",
   };
   addDashboardQuickGuide(dashboard, file);
+  if (file === "pro-daily-sales-stock-tracker.xlsx") addDateRangeKpiFilters(dashboard, "sales");
+  if (file === "pro-business-expense-gst-tracker.xlsx") addDateRangeKpiFilters(dashboard, "expense");
 
   for (const ws of wb.worksheets) {
     if (ws.name === "Start Here" || /dashboard/i.test(ws.name)) continue;
