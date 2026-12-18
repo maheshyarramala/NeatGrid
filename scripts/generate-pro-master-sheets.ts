@@ -1586,7 +1586,7 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     dash.mergeCells("B" + r + ":D" + r);
     dash.mergeCells("F" + r + ":G" + r);
     const rank = i + 1;
-    dash.getCell("B" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$B$5:$B$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? sample.customer[1] : "" };
+    dash.getCell("B" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.customer[1] : "" };
     dash.getCell("E" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$M$5:$M$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.maxDays : "" };
     dash.getCell("F" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$I$5:$I$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.overdue : "" };
     dash.getCell("H" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$P$5:$P$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? (sample.score >= 60 ? "Urgent" : sample.score >= 30 ? "Call Soon" : "Reminder") : "" };
@@ -1613,7 +1613,7 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     dash.mergeCells("J" + r + ":K" + r);
     dash.mergeCells("L" + r + ":M" + r);
     dash.mergeCells("O" + r + ":P" + r);
-    dash.getCell("J" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ', "",INDEX(\\'Collection History\\'!$B$5:$B$500,' + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[1] ?? "" };
+    dash.getCell("J" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ",\"\",INDEX('Collection History'!$B$5:$B$500," + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[1] ?? "" };
     dash.getCell("L" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(INDEX('Collection History'!$D$5:$D$500," + idx + "),'Customer Directory'!$A$5:$A$124,0)),\"\")", result: sampleCust.find((c) => c[0] === sampleCollections[sampleCollections.length - offset]?.[3])?.[1] ?? "" };
     dash.getCell("N" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ",\"\",INDEX('Collection History'!$E$5:$E$500," + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[4] ?? "" };
     dash.getCell("O" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ",0,INDEX('Collection History'!$F$5:$F$500," + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[5] ?? 0 };
@@ -1738,7 +1738,7 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
       const otherScore = Math.min(100, (otherDays >= 60 ? 45 : otherDays >= 31 ? 30 : otherDays > 0 ? 15 : 0) + (otherOverdue > 0 ? 20 : 0) + (other[4] > 0 && otherBalance > other[4] ? 25 : 0) + (otherBalance > 0 && otherOverdue / otherBalance >= 0.5 ? 10 : 0));
       return otherDays > 0 && (otherScore > riskScore || (otherScore === riskScore && j <= i));
     }).length : "";
-    row.getCell(13).value = { formula: 'IF(A'+rIdx+'="","",MAXIFS(\\'Credit Ledger\\'!$I$5:$I$304,\\'Credit Ledger\\'!$B$5:$B$304,A'+rIdx+'))', result: maxDaysOverdue };
+    row.getCell(13).value = { formula: "IF(A" + rIdx + "=\"\",\"\",MAXIFS('Credit Ledger'!$I$5:$I$304,'Credit Ledger'!$B$5:$B$304,A" + rIdx + "))", result: maxDaysOverdue };
     row.getCell(14).value = { formula: 'IF(A'+rIdx+'="","",MIN(100,IF(M'+rIdx+'>=60,45,IF(M'+rIdx+'>=31,30,IF(M'+rIdx+'>0,15,0)))+IF(I'+rIdx+'>0,20,0)+IF(AND(E'+rIdx+'>0,H'+rIdx+'>E'+rIdx+'),25,0)+IF(AND(H'+rIdx+'>0,I'+rIdx+'/H'+rIdx+'>=0.5),10,0)))', result: riskScore };
     row.getCell(15).value = { formula: 'IF(A'+rIdx+'="","",IF(N'+rIdx+'>=60,"High",IF(N'+rIdx+'>=30,"Medium",IF(N'+rIdx+'>0,"Low","Current"))))', result: riskLevel };
     row.getCell(16).value = { formula: 'IF(A'+rIdx+'="","",IF(OR(M'+rIdx+'>=60,O'+rIdx+'="High"),"Urgent — Call Today",IF(OR(M'+rIdx+'>=31,O'+rIdx+'="Medium"),"Call Within 3 Days",IF(M'+rIdx+'>0,"Send Reminder","No Action"))))', result: followUp };
