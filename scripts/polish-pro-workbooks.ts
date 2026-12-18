@@ -150,7 +150,7 @@ async function polish(file: string) {
     if (!/dashboard/i.test(ws.name) && ws.views.length === 0) ws.views = [{ showGridLines: false, zoomScale: 95 }];
   }
 
-  workbook.views = [{ x: 0, y: 0, width: 18000, height: 9000, firstSheet: 0, activeTab: dashboard.order - 1 }];
+  workbook.views = [{ x: 0, y: 0, width: 18000, height: 9000, firstSheet: 0, activeTab: workbook.worksheets.findIndex((ws) => ws.name === dashboard.name) }];
   await workbook.xlsx.writeFile(filePath);
   console.log(`Polished ${file}`);
 }
