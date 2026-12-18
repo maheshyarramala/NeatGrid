@@ -584,9 +584,9 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     dash.mergeCells("G" + r + ":I" + r);
     dash.mergeCells("J" + r + ":L" + r);
     dash.mergeCells("M" + r + ":P" + r);
-    dash.getCell("B" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(" + rank + ",'Customer Directory'!$Q$5:$Q$124,0)),\"\")", result: sample ? sample.customer[1] : "" };
+    dash.getCell("B" + r).value = { formula: "IF('Loan Portfolio'!A" + src + "=\"\",\"\",'Loan Portfolio'!A" + src + "&\" · \"&'Loan Portfolio'!B" + src + ")", result: loan ? loan[0] + " · " + loan[1] : "" };
     dash.getCell("G" + r).value = { formula: "IF('Loan Portfolio'!O" + src + "=0,\"\",'Loan Portfolio'!O" + src + ")", result: due };
-    dash.getCell("J" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ",\"\",INDEX('Collection History'!$B$5:$B$500," + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[1] ?? "" };
+    dash.getCell("J" + r).value = { formula: "IF('Loan Portfolio'!A" + src + "=\"\",0,'Loan Portfolio'!F" + src + ")", result: loan ? Math.round((loan[2] * (loan[3] / 12) * Math.pow(1 + loan[3] / 12, loan[4])) / (Math.pow(1 + loan[3] / 12, loan[4]) - 1)) : 0 };
     dash.getCell("M" + r).value = { formula: "IF('Loan Portfolio'!A" + src + "=\"\",\"\",'Loan Portfolio'!P" + src + ")", result: loan ? "On Track" : "" };
     styleDataCell(dash.getCell("B" + r), { bold: true });
     styleDataCell(dash.getCell("G" + r), { numFmt: DATE_FMT, align: "center" });
