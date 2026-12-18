@@ -1553,6 +1553,82 @@ async function buildProCustomerCreditWorkbook(): Promise<void> {
     styleDataCell(dash.getRow(r).getCell(16), { numFmt: PCT_FMT, align: "right", bg: b === "60+ Days" ? COLORS.redSoft : COLORS.slateSoft, textColor: b === "60+ Days" ? COLORS.redText : COLORS.textDark, bold: true });
   });
 
+  // Priority follow-up queue and recent collection activity.
+  styleSummaryPanelHeader(dash, 2, 8, "B", "H", 50, "Priority Collection Follow-up Queue");
+  styleSummaryPanelHeader(dash, 10, 16, "J", "P", 50, "Recent Collection Activity");
+  const followHeaders = [["B51", "Customer"], ["E51", "Days Late"], ["F51", "Overdue"], ["H51", "Priority"]];
+  followHeaders.forEach(([addr, label]) => {
+    const cell = dash.getCell(addr);
+    cell.value = label;
+    cell.font = { name: "Calibri", size: 8, bold: true, color: { argb: COLORS.textMuted } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cell.border = BORDER_THIN;
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+  ["B51:D51", "F51:G51"].forEach((range) => dash.mergeCells(range));
+  const followSamples = sampleCust.map((customer) => {
+    const invoices = sampleInvoices.filter((iv) => iv[1] === customer[0]);
+    const maxDays = Math.max(0, ...invoices.map((iv) => {
+      const paid = sampleCollections.filter((col) => col[2] === iv[0]).reduce((a, col) => a + col[5], 0);
+      return iv[4] - paid > 0 && iv[3] < new Date() ? Math.floor((Date.now() - iv[3].getTime()) / 86400000) : 0;
+    }));
+    const overdue = invoices.reduce((sum, iv) => {
+      const paid = sampleCollections.filter((col) => col[2] === iv[0]).reduce((a, col) => a + col[5], 0);
+      return sum + (iv[4] - paid > 0 && iv[3] < new Date() ? iv[4] - paid : 0);
+    }, 0);
+    const total = invoices.reduce((sum, iv) => sum + iv[4], 0) - sampleCollections.filter((col) => col[3] === customer[0]).reduce((sum, col) => sum + col[5], 0);
+    const score = Math.min(100, (maxDays >= 60 ? 45 : maxDays >= 31 ? 30 : maxDays > 0 ? 15 : 0) + (overdue > 0 ? 20 : 0) + (customer[4] > 0 && total > customer[4] ? 25 : 0) + (total > 0 && overdue / total >= 0.5 ? 10 : 0));
+    return { customer, maxDays, overdue, score };
+  }).filter((x) => x.maxDays > 0).sort((a, b) => b.score - a.score || b.maxDays - a.maxDays);
+  for (let i = 0; i < 5; i++) {
+    const r = 52 + i;
+    const sample = followSamples[i];
+    dash.mergeCells("B" + r + ":D" + r);
+    dash.mergeCells("F" + r + ":G" + r);
+    const rank = i + 1;
+    dash.getCell("B" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$B$5:$B$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? sample.customer[1] : "" };
+    dash.getCell("E" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$M$5:$M$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? sample.maxDays : "" };
+    dash.getCell("F" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$I$5:$I$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? sample.overdue : "" };
+    dash.getCell("H" + r).value = { formula: 'IFERROR(INDEX(\\'Customer Directory\\'!$P$5:$P$124,MATCH('+rank+',\\'Customer Directory\\'!$Q$5:$Q$124,0)),"")', result: sample ? (sample.score >= 60 ? "Urgent" : sample.score >= 30 ? "Call Soon" : "Reminder") : "" };
+    styleDataCell(dash.getCell("B" + r), { bold: true });
+    styleDataCell(dash.getCell("E" + r), { numFmt: INT_FMT, align: "center" });
+    styleDataCell(dash.getCell("F" + r), { numFmt: INR_FMT, align: "right", bold: true });
+    styleDataCell(dash.getCell("H" + r), { align: "center", bold: true });
+    dash.getRow(r).height = 20;
+  }
+  const recentHeaders = [["J51", "Date"], ["L51", "Customer"], ["N51", "Mode"], ["O51", "Amount"]];
+  recentHeaders.forEach(([addr, label]) => {
+    const cell = dash.getCell(addr);
+    cell.value = label;
+    cell.font = { name: "Calibri", size: 8, bold: true, color: { argb: COLORS.textMuted } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cell.border = BORDER_THIN;
+    cell.alignment = { vertical: "middle", horizontal: "center" };
+  });
+  ["J51:K51", "L51:M51", "O51:P51"].forEach((range) => dash.mergeCells(range));
+  for (let i = 0; i < 5; i++) {
+    const r = 52 + i;
+    const offset = i + 1;
+    const idx = "MAX(1,COUNTA('Collection History'!$A$5:$A$500)-" + i + ")";
+    dash.mergeCells("J" + r + ":K" + r);
+    dash.mergeCells("L" + r + ":M" + r);
+    dash.mergeCells("O" + r + ":P" + r);
+    dash.getCell("J" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ', "",INDEX(\\'Collection History\\'!$B$5:$B$500,' + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[1] ?? "" };
+    dash.getCell("L" + r).value = { formula: "IFERROR(INDEX('Customer Directory'!$B$5:$B$124,MATCH(INDEX('Collection History'!$D$5:$D$500," + idx + "),'Customer Directory'!$A$5:$A$124,0)),\\"\\")", result: sampleCust.find((c) => c[0] === sampleCollections[sampleCollections.length - offset]?.[3])?.[1] ?? "" };
+    dash.getCell("N" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ', "",INDEX(\\'Collection History\\'!$E$5:$E$500,' + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[4] ?? "" };
+    dash.getCell("O" + r).value = { formula: "IF(COUNTA('Collection History'!$A$5:$A$500)<" + offset + ",0,INDEX('Collection History'!$F$5:$F$500," + idx + "))", result: sampleCollections[sampleCollections.length - offset]?.[5] ?? 0 };
+    styleDataCell(dash.getCell("J" + r), { numFmt: DATE_FMT, align: "center" });
+    styleDataCell(dash.getCell("L" + r), { bold: true });
+    styleDataCell(dash.getCell("N" + r), { align: "center" });
+    styleDataCell(dash.getCell("O" + r), { numFmt: INR_FMT, align: "right", bold: true });
+    dash.getRow(r).height = 20;
+  }
+  dash.mergeCells("B57:P57");
+  dash.getCell("B57").value = "Risk score is an internal collection-management indicator based on overdue age, overdue exposure and credit-limit utilization; it is not a credit-bureau score.";
+  dash.getCell("B57").font = { name: "Calibri", size: 8, italic: true, color: { argb: COLORS.textMuted } };
+  dash.getCell("B57").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+  dash.getRow(57).height = 25;
+
   // TAB 2: AR Summary (Clean Chart Data Sheet)
   const arSum = wb.addWorksheet("AR Summary", { properties: { tabColor: { argb: COLORS.navyMid } } });
   arSum.views = [{ state: "frozen", ySplit: 4 }];
