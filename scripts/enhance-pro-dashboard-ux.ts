@@ -141,31 +141,25 @@ function addDateRangeKpiFilters(ws: ExcelJS.Worksheet, kind: "sales" | "expense"
 
 
 function addPortfolioInsightStrip(ws: ExcelJS.Worksheet, kind: "credit" | "loan") {
-  const startRow = 50;
-  ws.mergeCells(`B${startRow}:P${startRow + 1}`);
-  const cell = ws.getCell(`B${startRow}`);
-  if (kind === "credit") {
-    cell.value = {
-      formula: '"COLLECTION PRIORITY  |  "&TEXT(SUMIFS(\'Credit Ledger\'!$H$5:$H$500,\'Credit Ledger\'!$I$5:$I$500,">0"),"₹#,##0")&" overdue across "&COUNTIFS(\'Credit Ledger\'!$I$5:$I$500,">0",\'Credit Ledger\'!$H$5:$H$500,">0")&" open invoices  •  "&COUNTIF(\'Customer Directory\'!$K$5:$K$124,"OVER LIMIT")&" customers over credit limit"',
-      result: "COLLECTION PRIORITY  |  Review overdue invoices and customers above their credit limit."
-    };
-  } else {
-    cell.value = {
-      formula: '"MONTHLY COMMITMENT  |  "&TEXT(SUM(\'Loan Portfolio\'!$F$5:$F$10)+SUM(\'Loan Portfolio\'!$G$5:$G$10),"₹#,##0")&" estimated EMI + planned extra payments  •  "&COUNTIF(\'Loan Portfolio\'!$A$5:$A$10,"?*")&" active loans"',
-      result: "MONTHLY COMMITMENT  |  Estimated standard EMI plus planned extra monthly payments."
-    };
-  }
-  cell.font = { name: "Aptos", size: 10, bold: true, color: { argb: PALETTE.forest } };
+  // Reuse the existing merged Quick Start panel; never create an overlapping merge.
+  const row = Math.min(Math.max(ws.rowCount + 1, 49), 55);
+  const cell = ws.getCell(row, 2);
+  const quickStart = String(cell.value ?? "");
+  const quickFormulaText = quickStart.replace(/"/g, '""');
+  const insightFormula = kind === "credit"
+    ? '"COLLECTION PRIORITY  |  "&TEXT(SUMIFS(\'Credit Ledger\'!$H$5:$H$500,\'Credit Ledger\'!$I$5:$I$500,">0"),"₹#,##0")&" overdue across "&COUNTIFS(\'Credit Ledger\'!$I$5:$I$500,">0",\'Credit Ledger\'!$H$5:$H$500,">0")&" open invoices  •  "&COUNTIF(\'Customer Directory\'!$K$5:$K$124,"OVER LIMIT")&" customers over credit limit"'
+    : '"MONTHLY COMMITMENT  |  "&TEXT(SUM(\'Loan Portfolio\'!$F$5:$F$10)+SUM(\'Loan Portfolio\'!$G$5:$G$10),"₹#,##0")&" estimated EMI + planned extra payments  •  "&COUNTIF(\'Loan Portfolio\'!$A$5:$A$10,"?*")&" active loans"';
+  cell.value = {
+    formula: `"${quickFormulaText}"&CHAR(10)&` + insightFormula,
+    result: quickStart + (kind === "credit"
+      ? "\\nCOLLECTION PRIORITY  |  Review overdue invoices and customers above their credit limit."
+      : "\\nMONTHLY COMMITMENT  |  Estimated standard EMI plus planned extra monthly payments."),
+  };
+  cell.font = { name: "Aptos", size: 9, bold: true, color: { argb: PALETTE.forest } };
   cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PALETTE.mint } };
   cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true, indent: 1 };
-  cell.border = {
-    top: { style: "thin", color: { argb: PALETTE.border } },
-    left: { style: "thin", color: { argb: PALETTE.border } },
-    bottom: { style: "thin", color: { argb: PALETTE.border } },
-    right: { style: "thin", color: { argb: PALETTE.border } },
-  };
-  ws.getRow(startRow).height = 25;
-  ws.getRow(startRow + 1).height = 22;
+  ws.getRow(row).height = 34;
+  ws.getRow(row + 1).height = 24;
 }
 
 async function enhance(file: string) {
