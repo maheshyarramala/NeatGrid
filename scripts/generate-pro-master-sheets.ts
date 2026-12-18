@@ -2004,6 +2004,7 @@ async function buildProExpenseGstWorkbook(): Promise<void> {
     ["Unusually high bills", 'COUNTIF(\'Expense Log\'!$O$5:$O$304,"Unusually High")', sampleExp.filter(e=>e[5]*(1+e[6]) > 2*totalSpend/sampleExp.length).length, "Bills more than 2× the average logged bill"],
     ["Over-budget category entries", 'COUNTIF(\'Expense Log\'!$P$5:$P$304,"Over Budget")', sampleExp.filter(e=>sampleExp.filter(x=>x[3]===e[3]).reduce((a,x)=>a+x[5]*(1+x[6]),0) > (cats.find(c=>c[0]===e[3])?.[1] ?? 0)).length, "Category total is above its budget"],
     ["Bills needing review", 'COUNTIF(\'Expense Log\'!$Q$5:$Q$304,"Review")', sampleExp.filter(e=>e[5]*(1+e[6]) > 2*totalSpend/sampleExp.length || sampleExp.filter(x=>x[3]===e[3]).reduce((a,x)=>a+x[5]*(1+x[6]),0) > (cats.find(c=>c[0]===e[3])?.[1] ?? 0)).length, "Check amount, category and supporting bill"],
+    ["Months with spend spike", `COUNTIF('Budget & GST Summary'!$K$14:$K$24,">0.25")`, monthlySpendValues.slice(1).filter((v,i)=>monthlySpendValues[i]>0 && v/monthlySpendValues[i]-1>0.25).length, "Month-on-month spend increased by more than 25%"],
   ];
   anomalyRows.forEach(([label, formula, result, note], idx) => {
     const r = 73 + idx;
