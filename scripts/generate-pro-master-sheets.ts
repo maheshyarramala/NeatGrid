@@ -690,7 +690,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     row.getCell(10).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$I$5:$I$400,'Payment History'!$C$5:$C$400,A${rIdx}))`, result: prinSum };
     row.getCell(11).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Payment History'!$J$5:$J$400,'Payment History'!$C$5:$C$400,A${rIdx}))`, result: intSum };
     row.getCell(12).value = { formula: `IF(C${rIdx}<=0,0,MAX(0,C${rIdx}-J${rIdx}))`, result: s ? Math.max(0, s[2] - prinSum) : 0 };
-    row.getCell(13).value = { formula: "IF(A" + rIdx + "=\"\",\"\",MAXIFS('Credit Ledger'!$I$5:$I$304,'Credit Ledger'!$B$5:$B$304,A" + rIdx + "))", result: maxDaysOverdue };
+    row.getCell(13).value = { formula: `IFERROR(J${rIdx}/C${rIdx},0)`, result: s && s[2] > 0 ? prinSum / s[2] : 0 };
     row.getCell(14).value = {
       formula: `IF(OR(A${rIdx}="",L${rIdx}<=0),"",COUNTIFS($L$5:$L$10,">"&L${rIdx},$A$5:$A$10,"<>")+COUNTIFS($L$5:L${rIdx},L${rIdx},$A$5:A${rIdx},"<>"))`,
       result: s && Math.max(0, s[2] - prinSum) > 0
