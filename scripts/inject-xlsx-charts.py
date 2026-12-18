@@ -11,6 +11,113 @@ NS_CT = "http://schemas.openxmlformats.org/content-types"
 CHART_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"
 DRAWING_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"
 
+NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+NS_CHART = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+NS_DOC_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def column_number(label: str) -> int:
+    value = 0
+    for char in label.upper():
+        value = value * 26 + ord(char) - 64
+    return value
+
+
+def load_sheet_values(tmp_dir: str) -> dict[str, dict[str, str]]:
+    """Read displayed/cached cell values so charts contain data caches for Sheets import."""
+    wb_path = os.path.join(tmp_dir, "xl", "workbook.xml")
+    rels_path = os.path.join(tmp_dir, "xl", "_rels", "workbook.xml.rels")
+    wb_root = ET.parse(wb_path).getroot()
+    rel_root = ET.parse(rels_path).getroot()
+    rels = {item.attrib["Id"]: item.attrib["Target"] for item in rel_root}
+    shared_strings = []
+    shared_path = os.path.join(tmp_dir, "xl", "sharedStrings.xml")
+    if os.path.exists(shared_path):
+        shared_root = ET.parse(shared_path).getroot()
+        shared_strings = [
+            "".join(node.text or "" for node in item.iter(f"{{{NS_MAIN}}}t"))
+            for item in shared_root
+        ]
+
+    values: dict[str, dict[str, str]] = {}
+    ns = {"m": NS_MAIN}
+    for sheet in wb_root.findall("m:sheets/m:sheet", ns):
+        name = sheet.attrib["name"]
+        rid = sheet.attrib.get(f"{{{NS_DOC_REL}}}id")
+        target = rels.get(rid)
+        if not target:
+            continue
+        part = posixpath.normpath(posixpath.join("xl", target))
+        root = ET.parse(os.path.join(tmp_dir, *part.split("/"))).getroot()
+        cells: dict[str, str] = {}
+        for cell in root.findall(".//m:c", ns):
+            address = cell.attrib.get("r")
+            if not address:
+                continue
+            value_node = cell.find("m:v", ns)
+            value = value_node.text if value_node is not None and value_node.text is not None else ""
+            cell_type = cell.attrib.get("t")
+            if cell_type == "s" and value:
+                try:
+                    value = shared_strings[int(value)]
+                except (ValueError, IndexError):
+                    value = ""
+            elif cell_type == "inlineStr":
+                value = "".join(node.text or "" for node in cell.iter(f"{{{NS_MAIN}}}t"))
+            if value != "":
+                cells[address] = value
+        values[name] = cells
+    return values
+
+
+def add_chart_data_caches(chart_xml: str, sheet_values: dict[str, dict[str, str]]) -> str:
+    """Embed cached category/value points; Google Sheets often drops uncached OOXML charts."""
+    import re
+
+    ET.register_namespace("c", NS_CHART)
+    ET.register_namespace("a", "http://schemas.openxmlformats.org/drawingml/2006/main")
+    ET.register_namespace("r", NS_DOC_REL)
+    root = ET.fromstring(chart_xml)
+    ns = {"c": NS_CHART}
+    range_pattern = re.compile(r"^'((?:[^']|'')+)'!\\$?([A-Z]{1,3})\\$?(\\d+):\\$?([A-Z]{1,3})\\$?(\\d+)$|^([^!]+)!\\$?([A-Z]{1,3})\\$?(\\d+):\\$?([A-Z]{1,3})\\$?(\\d+)$")
+
+    for ref_node in root.findall(".//c:strRef", ns) + root.findall(".//c:numRef", ns):
+        formula_node = ref_node.find("c:f", ns)
+        if formula_node is None or not formula_node.text:
+            continue
+        match = range_pattern.match(formula_node.text.strip())
+        if not match:
+            continue
+        if match.group(1):
+            sheet_name = match.group(1).replace("''", "'")
+            start_col, start_row, end_col, end_row = match.group(2), int(match.group(3)), match.group(4), int(match.group(5))
+        else:
+            sheet_name = match.group(6).strip("'")
+            start_col, start_row, end_col, end_row = match.group(7), int(match.group(8)), match.group(9), int(match.group(10))
+        if start_col != end_col:
+            continue
+        cells = sheet_values.get(sheet_name, {})
+        points = []
+        for row in range(start_row, end_row + 1):
+            address = f"{start_col}{row}"
+            value = cells.get(address, "")
+            if value != "":
+                points.append((row - start_row, value))
+        cache_tag = "strCache" if ref_node.tag.endswith("strRef") else "numCache"
+        if ref_node.find(f"c:{cache_tag}", ns) is not None:
+            continue
+        cache = ET.SubElement(ref_node, f"{{{NS_CHART}}}{cache_tag}")
+        if cache_tag == "numCache":
+            ET.SubElement(cache, f"{{{NS_CHART}}}formatCode").text = "General"
+        ET.SubElement(cache, f"{{{NS_CHART}}}ptCount", {"val": str(end_row - start_row + 1)})
+        for index, value in points:
+            point = ET.SubElement(cache, f"{{{NS_CHART}}}pt", {"idx": str(index)})
+            ET.SubElement(point, f"{{{NS_CHART}}}v").text = str(value)
+
+    return ET.tostring(root, encoding="unicode")
+
+
+
 
 def chart_sp_pr_white_card() -> str:
     # Clean transparent/white chart surface inside the Excel card frame
@@ -225,10 +332,14 @@ def inject_charts(xlsx_path: str, charts: list[tuple[tuple[int, int, int, int], 
     for d in [drawings_dir, drawings_rels_dir, charts_dir, sheet_rels_dir]:
         os.makedirs(d, exist_ok=True)
 
+    # Build explicit chart caches from the workbook's current cell values.
+    # This is important for Google Sheets, which may not calculate uncached OOXML chart ranges on import.
+    sheet_values = load_sheet_values(tmp_dir)
     anchors = []
     rel_entries = []
     for idx, (coords, title, chart_xml) in enumerate(charts, start=1):
         chart_filename = f"chart{idx}.xml"
+        chart_xml = add_chart_data_caches(chart_xml, sheet_values)
         with open(os.path.join(charts_dir, chart_filename), "w", encoding="utf-8") as f:
             f.write(chart_xml)
         anchors.append((*coords, title, idx))
