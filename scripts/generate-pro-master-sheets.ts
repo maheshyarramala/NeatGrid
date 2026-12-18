@@ -1014,7 +1014,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
 
   // TAB 1: Executive Visual Dashboard
   const dash = wb.addWorksheet("Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  paintDashboardCanvas(dash, 58);
+  paintDashboardCanvas(dash, 70);
   styleDashBanner(
     dash,
     "Small Business Sales, Expenses & Stock Dashboard",
@@ -1234,6 +1234,51 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   dash.getCell("B57").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
   dash.getRow(57).height = 28;
 
+  // Forecast & purchase-planning watchlist — ranked by shortest projected stock cover.
+  styleSummaryPanelHeader(dash, 2, 16, "B", "P", 60, "Demand Forecast & Purchase Planning — Act Before Stock Runs Out");
+  const forecastHeaders = [["B61", "Product"], ["E61", "SKU"], ["G61", "Avg / Day"], ["I61", "Cover Days"], ["K61", "Est. Stock-out"], ["M61", "Lead Days"], ["O61", "Buy Qty"]];
+  forecastHeaders.forEach(([addr, label]) => {
+    const cell = dash.getCell(addr);
+    cell.value = label;
+    cell.font = { name: "Calibri", size: 8, bold: true, color: { argb: COLORS.textMuted } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.slateSoft } };
+    cell.border = BORDER_THIN;
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+  ["B61:D61", "E61:F61", "G61:H61", "I61:J61", "K61:L61", "M61:N61"].forEach((range) => dash.mergeCells(range));
+  for (let idx = 0; idx < 5; idx++) {
+    const r = 62 + idx;
+    const sample = sampleSkus.map((sku, j) => {
+      const recent = sampleSales.filter(sl => sl[2] === sku[0] && sl[0].getTime() >= Date.now() - 90 * 86400000);
+      const avg = recent.reduce((sum, sl) => sum + sl[3], 0) / 90;
+      const received = samplePurchases.filter(p => p[2] === sku[0] && p[1] === "Stock Restock").reduce((sum, p) => sum + p[3], 0);
+      const current = sku[5] + received - sampleSales.filter(sl => sl[2] === sku[0]).reduce((sum, sl) => sum + sl[3], 0);
+      return { sku, j, avg, current, cover: avg > 0 ? current / avg : Number.POSITIVE_INFINITY };
+    }).filter(x => x.avg > 0).sort((a,b) => a.cover - b.cover || a.j - b.j)[idx];
+    const rank = idx + 1;
+    dash.mergeCells("B" + r + ":D" + r);
+    dash.mergeCells("E" + r + ":F" + r);
+    dash.mergeCells("G" + r + ":H" + r);
+    dash.mergeCells("I" + r + ":J" + r);
+    dash.mergeCells("K" + r + ":L" + r);
+    dash.mergeCells("M" + r + ":N" + r);
+    dash.getCell("B" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$B$5:$B$104,MATCH("+rank+",'Inventory & Stock'!$AK$5:$AK$104,0)),\"—\")", result: sample?.sku[1] ?? "—" };
+    dash.getCell("E" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$A$5:$A$104,MATCH("+rank+",'Inventory & Stock'!$AK$5:$AK$104,0)),\"\")", result: sample?.sku[0] ?? "" };
+    dash.getCell("G" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$U$5:$U$104,MATCH("+rank+",'Inventory & Stock'!$AK$5:$AK$104,0)),\"\")", result: sample?.avg ?? "" };
+    dash.getCell("I" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$V$5:$V$104,MATCH("+rank+",'Inventory & Stock'!$AK$5:$AK$104,0)),\"\")", result: sample?.cover ?? "" };
+    dash.getCell("K" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$AH$5:$AH$104,MATCH("+rank+",'Inventory & Stock'!$AK$5:$AK$104,0)),\"\")", result: sample ? new Date(Date.now() + Math.ceil(sample.cover) * 86400000) : "" };
+    dash.getCell("M" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$AC$5:$AC$104,MATCH("+rank+",'Inventory & Stock'!$AK$5:$AK$104,0)),\"\")", result: sample ? 7 : "" };
+    dash.getCell("O" + r).value = { formula: "IFERROR(INDEX('Inventory & Stock'!$AI$5:$AI$104,MATCH("+rank+",'Inventory & Stock'!$AK$5:$AK$104,0)),\"\")", result: sample ? Math.max(0,Math.ceil(sample.avg*14-sample.current)) : "" };
+    for (const col of ["B","E","G","I","K","M","O"]) styleDataCell(dash.getCell(col + r), { bold: col === "B" || col === "O", numFmt: col === "K" ? DATE_FMT : col === "G" ? "0.00" : ["I","M","O"].includes(col) ? INT_FMT : undefined, align: col === "B" ? "left" : "center" });
+    dash.getRow(r).height = 21;
+  }
+  dash.mergeCells("B67:P68");
+  dash.getCell("B67").value = "Forecasts use the last 90 days of recorded sales, averaged per calendar day. Lead time and safety stock default to 7 days each and can be edited per SKU in Inventory & Stock (blue cells). Purchase quantity covers lead time + safety stock, less current stock. Estimates are planning signals, not guaranteed demand or supplier commitments.";
+  dash.getCell("B67").font = { name: "Calibri", size: 8, italic: true, color: { argb: COLORS.textMuted } };
+  dash.getCell("B67").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+  dash.getRow(67).height = 24;
+  dash.getRow(68).height = 20;
+
   // TAB 2: Monthly Summary (Structured Chart Data Engine)
   const summ = wb.addWorksheet("Monthly Summary", { properties: { tabColor: { argb: COLORS.navyMid } } });
   summ.views = [{ state: "frozen", ySplit: 4 }];
@@ -1296,9 +1341,9 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
   // TAB 3: Inventory & Stock
   const inv = wb.addWorksheet("Inventory & Stock");
   inv.views = [{ state: "frozen", ySplit: 4 }];
-  styleTitleBanner(inv, "Inventory, Stock Ageing & Product Profitability", "Current Stock = Opening + Received - Sold. Sales velocity, margin and ageing insights calculate automatically.", "AB");
-  styleTableHeader(inv.getRow(4), 1, 28, COLORS.navyMid);
-  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty", "Units Sold", "Net Sales", "Sales Rank", "Low Stock Rank", "Last Sale Date", "Days Since Last Sale", "Avg Daily Units (90d)", "Stock Cover Days", "Gross Profit", "Gross Margin %", "Profit Rank", "Slow-Moving Rank", "Last Restock Date", "Days Since Restock"].forEach(
+  styleTitleBanner(inv, "Inventory, Stock Ageing, Profitability & Demand Forecast", "Current Stock = Opening + Received - Sold. Sales velocity, forecast demand, stock-out risk and purchase planning calculate automatically; lead time and safety stock are editable.", "AK");
+  styleTableHeader(inv.getRow(4), 1, 37, COLORS.navyMid);
+  ["SKU", "Product Name", "Category", "Unit Cost", "Selling Price", "Opening Stock", "Received (+)", "Sold (-)", "Current Stock", "Reorder Alert", "Stock Status", "Cost Value", "Selling Value", "Suggested Reorder Qty", "Units Sold", "Net Sales", "Sales Rank", "Low Stock Rank", "Last Sale Date", "Days Since Last Sale", "Avg Daily Units (90d)", "Stock Cover Days", "Gross Profit", "Gross Margin %", "Profit Rank", "Slow-Moving Rank", "Last Restock Date", "Days Since Restock", "Supplier Lead Time (Days)", "Safety Stock (Days)", "30-Day Demand", "60-Day Demand", "90-Day Demand", "Estimated Stock-out Date", "Purchase Plan Qty", "Forecast Risk", "Risk Rank"].forEach(
     (h, i) => (inv.getRow(4).getCell(i + 1).value = h)
   );
   for (let i = 0; i < 100; i++) {
@@ -1373,6 +1418,33 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(row.getCell(26), { numFmt: INT_FMT, align: "center" });
     styleDataCell(row.getCell(27), { numFmt: DATE_FMT, align: "center" });
     styleDataCell(row.getCell(28), { numFmt: INT_FMT, align: "center" });
+    const leadDays = 7;
+    const safetyDays = 7;
+    const forecast30 = avgDaily90 * 30;
+    const forecast60 = avgDaily90 * 60;
+    const forecast90 = avgDaily90 * 90;
+    const stockoutDays = avgDaily90 > 0 ? Math.ceil(Math.max(0, curr) / avgDaily90) : null;
+    const stockoutDate = stockoutDays === null ? undefined : new Date(Date.now() + stockoutDays * 86400000);
+    const purchasePlanQty = avgDaily90 > 0 ? Math.max(0, Math.ceil(avgDaily90 * (leadDays + safetyDays) - curr)) : 0;
+    const forecastRisk = !s ? "" : avgDaily90 <= 0 ? "No Recent Sales" : curr <= 0 ? "Out of Stock" : curr / avgDaily90 <= leadDays ? "Stock-out Before Lead Time" : curr / avgDaily90 <= leadDays + safetyDays ? "Reorder Soon" : "Healthy";
+    row.getCell(29).value = s ? leadDays : "";
+    row.getCell(30).value = s ? safetyDays : "";
+    row.getCell(31).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",U"+rIdx+"*30)", result: s && avgDaily90 > 0 ? forecast30 : "" };
+    row.getCell(32).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",U"+rIdx+"*60)", result: s && avgDaily90 > 0 ? forecast60 : "" };
+    row.getCell(33).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",U"+rIdx+"*90)", result: s && avgDaily90 > 0 ? forecast90 : "" };
+    row.getCell(34).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",TODAY()+ROUNDUP(MAX(0,I"+rIdx+")/U"+rIdx+",0))", result: stockoutDate };
+    row.getCell(35).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",MAX(0,ROUNDUP(U"+rIdx+"*(AC"+rIdx+"+AD"+rIdx+")-I"+rIdx+",0)))", result: s && avgDaily90 > 0 ? purchasePlanQty : "" };
+    row.getCell(36).value = { formula: "IF(A"+rIdx+"=\"\",\"\",IF(U"+rIdx+"<=0,\"No Recent Sales\",IF(I"+rIdx+"<=0,\"Out of Stock\",IF(V"+rIdx+"<=AC"+rIdx+",\"Stock-out Before Lead Time\",IF(V"+rIdx+"<=AC"+rIdx+"+AD"+rIdx+",\"Reorder Soon\",\"Healthy\"))))))", result: forecastRisk };
+    row.getCell(37).value = { formula: "IF(OR(A"+rIdx+"=\"\",U"+rIdx+"<=0),\"\",COUNTIFS($V$5:$V$104,\"<\"&V"+rIdx+",$U$5:$U$104,\">0\")+COUNTIFS($V$5:V"+rIdx+",V"+rIdx+",$U$5:U"+rIdx+",\">0\"))", result: s && avgDaily90 > 0 ? sampleSkus.filter((x,j) => { const xs=sampleSales.filter(sl=>sl[2]===x[0] && sl[0].getTime()>=Date.now()-90*86400000); const avg=xs.reduce((sum,sl)=>sum+sl[3],0)/90; const xrec=samplePurchases.filter(p=>p[2]===x[0]&&p[1]==="Stock Restock").reduce((sum,p)=>sum+p[3],0); const xcurr=x[5]+xrec-sampleSales.filter(sl=>sl[2]===x[0]).reduce((sum,sl)=>sum+sl[3],0); return avg>0 && (xcurr/avg<stockCover || (xcurr/avg===stockCover && j<=i)); }).length : "" };
+    styleDataCell(row.getCell(29), { isInput: true, numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(30), { isInput: true, numFmt: INT_FMT, align: "center" });
+    styleDataCell(row.getCell(31), { numFmt: "0.0", align: "right" });
+    styleDataCell(row.getCell(32), { numFmt: "0.0", align: "right" });
+    styleDataCell(row.getCell(33), { numFmt: "0.0", align: "right" });
+    styleDataCell(row.getCell(34), { numFmt: DATE_FMT, align: "center" });
+    styleDataCell(row.getCell(35), { numFmt: INT_FMT, align: "right", bold: true, bg: COLORS.tealSoft, textColor: COLORS.greenText });
+    styleDataCell(row.getCell(36), { align: "center", bold: true });
+    styleDataCell(row.getCell(37), { numFmt: INT_FMT, align: "center" });
     row.getCell(16).value = { formula: `IF(A${rIdx}="",0,SUMIFS('Daily Sales'!$I$5:$I$500,'Daily Sales'!$C$5:$C$500,A${rIdx}))`, result: skuNetSales };
     const skuRank = s ? sampleSkus.filter((x, j) => { const q = sampleSales.filter((sl) => sl[2] === x[0]).reduce((sum, sl) => sum + sl[3], 0); return q > sold || (q === sold && j < i); }).length + 1 : "";
     row.getCell(17).value = { formula: `IF(A${rIdx}="","",RANK.EQ(O${rIdx},$O$5:$O$104,0)+COUNTIF($O$5:O${rIdx},O${rIdx})-1)`, result: skuRank };
@@ -1389,7 +1461,7 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     styleDataCell(row.getCell(17), { numFmt: INT_FMT, align: "center" });
     styleDataCell(row.getCell(18), { numFmt: INT_FMT, align: "center" });
   }
-  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18, 13, 15, 12, 14, 15, 17, 18, 16, 16, 14, 12, 16, 15, 16].forEach((w, i) => (inv.getColumn(i + 1).width = w));
+  [12, 26, 15, 13, 14, 14, 13, 12, 14, 13, 14, 14, 14, 18, 13, 15, 12, 14, 15, 17, 18, 16, 16, 14, 12, 16, 15, 16, 18, 16, 14, 14, 14, 18, 16, 26, 12].forEach((w, i) => (inv.getColumn(i + 1).width = w));
 
   // TAB 4: Daily Sales
   const sales = wb.addWorksheet("Daily Sales");
@@ -1476,7 +1548,8 @@ async function buildProSalesInventoryWorkbook(): Promise<void> {
     ["1. Add SKUs", "Edit Inventory & Stock with your products, unit cost, selling price, and reorder thresholds."],
     ["2. Log Sales & Payment Mode", "Enter daily sales on Daily Sales choosing Cash, UPI, Card, or Bank Transfer."],
     ["3. Log Restocks & Expenses", "Enter Stock Restock or Shop Expense rows on Purchases & Expenses."],
-    ["4. Executive Dashboard", "Review KPI cards, four charts, low-stock alerts, top sellers, slow-moving stock, product profitability and reorder suggestions on the Dashboard tab."],
+    ["4. Forecast & Purchase Planning", "In Inventory & Stock, edit Supplier Lead Time (Days) and Safety Stock (Days) in the blue cells for each SKU. Review 30/60/90-day demand forecasts, estimated stock-out dates and purchase quantities. The Dashboard ranks the five SKUs with the shortest projected stock cover. Forecasts use the last 90 days of recorded sales."],
+    ["5. Executive Dashboard", "Review KPI cards, charts, low-stock alerts, top sellers, slow-moving stock, product profitability and the forecast/purchase-planning watchlist."],
   ]);
 
   await wb.xlsx.writeFile(path.join(OUTPUT_DIR, "pro-daily-sales-stock-tracker.xlsx"));
