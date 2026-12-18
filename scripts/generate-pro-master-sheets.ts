@@ -413,7 +413,7 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
 
   // TAB 1: Pure Visual Executive Dashboard (Rows 1..48)
   const dash = wb.addWorksheet("Executive Dashboard", { properties: { tabColor: { argb: COLORS.indigo } } });
-  paintDashboardCanvas(dash, 68);
+  paintDashboardCanvas(dash, 80);
   styleDashBanner(
     dash,
     "Multi-Loan Portfolio & EMI Repayment Dashboard",
@@ -902,6 +902,87 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
   }
   [14, 14, 18, 18, 18, 18, 20].forEach((w, i) => (cal.getColumn(i + 1).width = w));
 
+  // TAB 5: One-Time Prepayment Planner — compares tenure reduction vs EMI reduction.
+  const pre = wb.addWorksheet("One-Time Prepayment Planner", { properties: { tabColor: { argb: COLORS.teal } } });
+  pre.views = [{ state: "frozen", ySplit: 4 }];
+  styleTitleBanner(pre, "One-Time Prepayment Strategy Planner", "Enter a planned lump-sum principal payment and date for each loan. Compare keeping EMI (reduce tenure) with keeping tenure (reduce EMI).", "K");
+  styleTableHeader(pre.getRow(4), 1, 11, COLORS.navyMid);
+  ["Loan Name", "Current Balance", "Rate %", "Current EMI", "Baseline Months", "One-Time Prepayment", "Planned Payment Date", "New EMI — Keep Tenure", "Months — Keep EMI", "Interest Saved — Keep EMI", "Interest Saved — Keep Tenure"].forEach((h, i) => (pre.getRow(4).getCell(i + 1).value = h));
+  for (let i = 0; i < 6; i++) {
+    const r = 5 + i;
+    const loan = sampleLoans[i];
+    const loanRow = 5 + i;
+    const paidPrincipal = loan ? samplePayments.filter((p) => p[2] === loan[0]).reduce((a, p) => a + p[8], 0) : 0;
+    const balance = loan ? Math.max(0, loan[2] - paidPrincipal) : 0;
+    const emi = loan ? Math.round((loan[2] * (loan[3] / 12) * Math.pow(1 + loan[3] / 12, loan[4])) / (Math.pow(1 + loan[3] / 12, loan[4]) - 1)) : 0;
+    const baseline = loan ? calculatePayoff(balance, loan[3], emi) : { months: 0, interest: 0 };
+    const lump = 0;
+    const postLump = Math.max(0, balance - lump);
+    const tenureScenario = loan ? calculatePayoff(postLump, loan[3], emi) : { months: 0, interest: 0 };
+    const reducedEmi = loan && baseline.months > 0 && postLump > 0
+      ? (loan[3] === 0 ? postLump / baseline.months : (postLump * (loan[3] / 12) * Math.pow(1 + loan[3] / 12, baseline.months)) / (Math.pow(1 + loan[3] / 12, baseline.months) - 1))
+      : 0;
+    const emiScenario = loan ? calculatePayoff(postLump, loan[3], reducedEmi) : { months: 0, interest: 0 };
+    pre.getRow(r).height = 24;
+    pre.getCell("A" + r).value = { formula: "'Loan Portfolio'!A" + loanRow, result: loan ? loan[0] : "" };
+    pre.getCell("B" + r).value = { formula: "'Loan Portfolio'!L" + loanRow, result: balance };
+    pre.getCell("C" + r).value = { formula: "'Loan Portfolio'!D" + loanRow, result: loan ? loan[3] : 0 };
+    pre.getCell("D" + r).value = { formula: "'Loan Portfolio'!F" + loanRow, result: emi };
+    pre.getCell("E" + r).value = { formula: "'Loan Portfolio'!Q" + loanRow, result: baseline.months };
+    pre.getCell("F" + r).value = 0;
+    pre.getCell("G" + r).value = null;
+    pre.getCell("H" + r).value = { formula: 'IF(OR(A' + r + '="",B' + r + '<=F' + r + ',E' + r + '<=0),0,IF(C' + r + '=0,(B' + r + '-F' + r + ')/E' + r + ',-PMT(C' + r + '/12,E' + r + ',B' + r + '-F' + r + ')))', result: reducedEmi };
+    pre.getCell("I" + r).value = { formula: 'IF(OR(A' + r + '="",B' + r + '<=F' + r + ',D' + r + '<=0),0,IF(C' + r + '=0,ROUNDUP((B' + r + '-F' + r + ')/D' + r + ',0),ROUNDUP(NPER(C' + r + '/12,-D' + r + ',B' + r + '-F' + r + '),0)))', result: tenureScenario.months };
+    pre.getCell("J" + r).value = { formula: 'IF(OR(A' + r + '="",F' + r + '<=0),0,MAX(0,\'Loan Portfolio\'!T' + loanRow + '-(I' + r + '-1)*D' + r + '-(B' + r + '-F' + r + ')*(1+C' + r + '/12)^I' + r + '+D' + r + '*(((1+C' + r + '/12)^I' + r + '-1)/(C' + r + '/12))))', result: Math.max(0, baseline.interest - tenureScenario.interest) };
+    pre.getCell("K" + r).value = { formula: 'IF(OR(A' + r + '="",F' + r + '<=0),0,MAX(0,\'Loan Portfolio\'!T' + loanRow + '-(H' + r + '*E' + r + '-(B' + r + '-F' + r + '))))', result: Math.max(0, baseline.interest - emiScenario.interest) };
+    for (let c = 1; c <= 11; c++) styleDataCell(pre.getRow(r).getCell(c), { numFmt: [2,4,6,8,10,11].includes(c) ? INR_FMT : c === 7 ? DATE_FMT : c === 3 ? PCT_FMT : INT_FMT, align: c === 1 ? "left" : "right", bold: [8,10,11].includes(c), isInput: [6,7].includes(c) });
+  }
+  pre.mergeCells("A13:K13");
+  pre.getCell("A13").value = "Decision guide: Keep EMI to shorten the loan and usually maximize interest savings. Keep tenure to lower monthly EMI and improve cash flow. Enter a lump sum only if you plan to make it; do not exceed the current balance.";
+  pre.getCell("A13").font = { name: "Calibri", size: 9, italic: true, color: { argb: COLORS.textMuted } };
+  pre.getCell("A13").alignment = { wrapText: true, vertical: "middle" };
+  pre.getRow(13).height = 34;
+  [24,18,12,17,16,21,19,22,18,23,24].forEach((w, i) => (pre.getColumn(i + 1).width = w));
+  for (let r = 5; r <= 10; r++) {
+    pre.getCell("F" + r).dataValidation = { type: "decimal", operator: "between", formulae: [0, 100000000], allowBlank: true };
+    pre.getCell("G" + r).dataValidation = { type: "date", operator: "greaterThanOrEqual", formulae: [1], allowBlank: true };
+  }
+
+  // TAB 6: Rolling 12-month EMI Payment Calendar for all six loan slots.
+  const emiCal = wb.addWorksheet("EMI Payment Calendar", { properties: { tabColor: { argb: COLORS.indigo } } });
+  emiCal.views = [{ state: "frozen", ySplit: 4 }];
+  styleTitleBanner(emiCal, "12-Month EMI Payment Calendar", "A rolling schedule generated from each loan's Next EMI Due Date. Record actual payments in Payment History; calendar status updates from the ledger.", "F");
+  styleTableHeader(emiCal.getRow(4), 1, 6, COLORS.navyMid);
+  ["Scheduled EMI Date", "Loan Name", "Lender", "Expected EMI", "Payment Status", "Payment Logged"].forEach((h, i) => (emiCal.getRow(4).getCell(i + 1).value = h));
+  let calRow = 5;
+  for (let loanIndex = 0; loanIndex < 6; loanIndex++) {
+    const loanRow = 5 + loanIndex;
+    const loan = sampleLoans[loanIndex];
+    for (let month = 0; month < 12; month++) {
+      const r = calRow++;
+      const baseDate = loan ? new Date(Date.UTC(2027, 0, [5, 8, 10, 15, 20, 25][loanIndex])) : null;
+      if (baseDate) baseDate.setUTCMonth(baseDate.getUTCMonth() + month);
+      const dateFormula = month === 0
+        ? "IF('Loan Portfolio'!O" + loanRow + "=0,\"\",'Loan Portfolio'!O" + loanRow + ")"
+        : 'IF(A' + (r - 1) + '="","",EDATE(A' + (r - 1) + ',1))';
+      emiCal.getCell("A" + r).value = { formula: dateFormula, result: baseDate };
+      emiCal.getCell("B" + r).value = { formula: 'IF(A' + r + '="","",\'Loan Portfolio\'!A' + loanRow + ')', result: loan ? loan[0] : "" };
+      emiCal.getCell("C" + r).value = { formula: 'IF(A' + r + '="","",\'Loan Portfolio\'!B' + loanRow + ')', result: loan ? loan[1] : "" };
+      const emi = loan ? Math.round((loan[2] * (loan[3] / 12) * Math.pow(1 + loan[3] / 12, loan[4])) / (Math.pow(1 + loan[3] / 12, loan[4]) - 1)) : 0;
+      emiCal.getCell("D" + r).value = { formula: 'IF(B' + r + '="",0,\'Loan Portfolio\'!F' + loanRow + ')', result: emi };
+      emiCal.getCell("E" + r).value = { formula: 'IF(A' + r + '="","",IF(COUNTIFS(\'Payment History\'!$C$5:$C$400,B' + r + ',\'Payment History\'!$E$5:$E$400,"Regular EMI",\'Payment History\'!$B$5:$B$400,">="&A' + r + ',\'Payment History\'!$B$5:$B$400,"<="&EOMONTH(A' + r + ',0))>0,"Paid",IF(A' + r + '<TODAY(),"Overdue",IF(A' + r + '<=TODAY()+7,"Due Soon","Upcoming"))))', result: "Upcoming" };
+      emiCal.getCell("F" + r).value = { formula: 'IF(E' + r + '="Paid","Yes","")', result: "" };
+      styleDataCell(emiCal.getCell("A" + r), { numFmt: DATE_FMT, align: "center" });
+      styleDataCell(emiCal.getCell("B" + r), { bold: true });
+      styleDataCell(emiCal.getCell("C" + r), {});
+      styleDataCell(emiCal.getCell("D" + r), { numFmt: INR_FMT, align: "right" });
+      styleDataCell(emiCal.getCell("E" + r), { align: "center", bold: true });
+      styleDataCell(emiCal.getCell("F" + r), { align: "center" });
+    }
+  }
+  [18,24,22,18,18,16].forEach((w, i) => (emiCal.getColumn(i + 1).width = w));
+  emiCal.autoFilter = "A4:F" + (calRow - 1);
+
   // TAB 5 & 6: Loan 1 & Loan 2 Schedules
   const buildSchedule = (sheetName: string, loanRow: number) => {
     const ws = wb.addWorksheet(sheetName);
@@ -958,6 +1039,8 @@ async function buildProMultiLoanWorkbook(): Promise<void> {
     ["1. Enter Your Loans", "Open the Loan Portfolio tab (rows 5–10) and fill light-blue cells with Loan Name, Lender, Principal, Rate %, Tenure, planned Extra/Mo, and Next EMI Due Date in column O."],
     ["2. Log EMIs & How Paid", "Go to Payment History and record every EMI or Extra Prepayment with Payment Mode (Auto-Debit NACH, UPI, Bank Transfer, Cash, Cheque, Card)."],
     ["3. Prepayment & Payoff Forecast", "On Loan Portfolio, review Standard Months Left vs With Extra Months, Months Saved, projected future interest saved, and estimated debt-free date. Extra / Mo assumes the regular EMI stays unchanged and extra cash reduces tenure."],
+    ["4. Compare a One-Time Lump Sum", "Open One-Time Prepayment Planner. Enter a planned lump-sum amount and date for each loan. Compare keeping EMI (shorter tenure) against keeping tenure (lower EMI). These are estimates; lender fees, rate resets, and payment timing can change results."],
+    ["5. Track Upcoming Installments", "Open EMI Payment Calendar for a rolling 12-month view across all six loans. Log actual Regular EMI entries in Payment History so calendar statuses update. The next due date remains editable in Loan Portfolio column O."],
     ["4. Executive Dashboard", "Return to Executive Dashboard for the loan payoff and prepayment-savings comparison alongside upcoming EMI due dates."],
   ]);
 
