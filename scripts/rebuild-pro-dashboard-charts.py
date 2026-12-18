@@ -89,7 +89,7 @@ def add_line(ws, title, anchor, sheet_name, cat_col, cat_start, cat_end, series_
         values = Reference(data_ws, min_col=col, min_row=start, max_row=end)
         chart.add_data(values, titles_from_data=False)
         ser = chart.series[-1]
-        ser.tx = name
+        ser.tx = SeriesLabel(v=name)
         ser.graphicalProperties.line.solidFill = color
         ser.graphicalProperties.line.width = 28575
         ser.marker.symbol = "circle"
